@@ -50,11 +50,7 @@ defmodule Choreo.Livebook do
   """
   @spec evaluate_blocks([String.t()]) :: :ok | {:error, struct(), Exception.stacktrace()}
   def evaluate_blocks(blocks) do
-    code_to_eval =
-      blocks
-      |> Enum.map_join("\n", &strip_mix_install/1)
-      |> String.replace("Choreo.Lab.Siren.new", "Kernel.inspect")
-      |> String.replace("Choreo.Lab.Sketch.new", "Kernel.inspect")
+    code_to_eval = Enum.map_join(blocks, "\n", &prepare_block/1)
 
     env =
       __ENV__
@@ -134,13 +130,28 @@ defmodule Choreo.Livebook do
 
   defp join_body(body), do: body |> Enum.reverse() |> Enum.join("\n")
 
-  defp strip_mix_install(code) do
-    # Mix.install may be written across multiple lines and may include
-    # additional keyword arguments, e.g.:
-    #   Mix.install(
-    #     [...],
-    #     consolidate_protocols: false
-    #   )
-    String.replace(code, ~r/Mix\.install\((?:[^()]|\([^()]*\))*\)/s, "")
+  defp prepare_block(code) do
+    case Code.string_to_quoted(code) do
+      {:ok, ast} ->
+        ast
+        |> Macro.prewalk(&rewrite_headless_ast/1)
+        |> Macro.to_string()
+
+      {:error, _reason} ->
+        code
+    end
   end
+
+  defp rewrite_headless_ast({{:., _, [{:__aliases__, _, [:Mix]}, :install]}, _, _args}) do
+    :ok
+  end
+
+  defp rewrite_headless_ast(
+         {{:., _, [{:__aliases__, _, [:Choreo, :Lab, widget]}, :new]}, meta, args}
+       )
+       when widget in [:Siren, :Sketch] do
+    {{:., meta, [{:__aliases__, meta, [:Kernel]}, :inspect]}, meta, args}
+  end
+
+  defp rewrite_headless_ast(other), do: other
 end

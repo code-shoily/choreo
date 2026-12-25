@@ -58,6 +58,22 @@ defmodule Choreo.LivebookTest do
                Livebook.evaluate_blocks(failing_blocks)
     end
 
+    test "evaluate_blocks/1 strips Mix.install with nested parens and preserves string literals" do
+      blocks = [
+        """
+        Mix.install([
+          {:choreo, path: Path.expand(Path.join(["..", ".."]), __DIR__), force: true}
+        ])
+
+        doc = "Choreo.Lab.Siren.new"
+        unless doc == "Choreo.Lab.Siren.new", do: raise("string literal was corrupted")
+        Choreo.Lab.Siren.new("graph TD; A-->B")
+        """
+      ]
+
+      assert :ok = Livebook.evaluate_blocks(blocks)
+    end
+
     test "parse_sections/1 extracts headers while ignoring headers inside code blocks" do
       doc = """
       # Section 1
