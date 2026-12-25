@@ -704,25 +704,7 @@ end
 defimpl Choreo.Viewable, for: Choreo.MindMap do
   def rebuild(diagram, new_graph) do
     new_edge_meta =
-      diagram.edge_meta
-      |> Enum.filter(fn {{from, to}, _meta} ->
-        Map.has_key?(new_graph.nodes, from) and Map.has_key?(new_graph.nodes, to)
-      end)
-      |> Map.new()
-
-    # Add virtual edge metadata for any graph edges that lack it
-    vmeta = virtual_edge_meta(diagram)
-
-    new_edge_meta =
-      new_graph
-      |> Yog.all_edges()
-      |> Enum.reduce(new_edge_meta, fn {from, to, _weight}, acc ->
-        if Map.has_key?(acc, {from, to}) do
-          acc
-        else
-          Map.put(acc, {from, to}, vmeta)
-        end
-      end)
+      Choreo.Internal.rebuild_edge_meta(diagram.edge_meta, new_graph, virtual_edge_meta(diagram))
 
     {new_root, new_graph} =
       if Map.has_key?(new_graph.nodes, diagram.root) do

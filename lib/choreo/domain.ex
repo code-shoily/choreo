@@ -1060,12 +1060,8 @@ end
 
 defimpl Choreo.Viewable, for: Choreo.Domain do
   def rebuild(domain, new_graph) do
-    new_edge_meta = Map.take(domain.edge_meta, Map.keys(new_graph.edges))
-
     new_edge_meta =
-      Enum.reduce(Map.keys(new_graph.edges), new_edge_meta, fn eid, acc ->
-        Map.put_new(acc, eid, %{edge_type: :virtual, cost: 1})
-      end)
+      Choreo.Internal.rebuild_edge_meta(domain.edge_meta, new_graph, virtual_edge_meta(domain))
 
     kept_ids = MapSet.new(Map.keys(new_graph.nodes))
 

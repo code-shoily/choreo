@@ -591,27 +591,7 @@ end
 
 defimpl Choreo.Viewable, for: Choreo.Requirement do
   def rebuild(req, new_graph) do
-    existing_ids = MapSet.new(Map.keys(new_graph.edges))
-
-    new_edge_meta =
-      Enum.reduce(req.edge_meta, %{}, fn {edge_id, meta}, acc ->
-        if MapSet.member?(existing_ids, edge_id) do
-          Map.put(acc, edge_id, meta)
-        else
-          acc
-        end
-      end)
-
-    new_edge_meta =
-      Enum.reduce(Map.keys(new_graph.edges), new_edge_meta, fn edge_id, acc ->
-        if Map.has_key?(acc, edge_id) do
-          acc
-        else
-          Map.put(acc, edge_id, virtual_edge_meta(req))
-        end
-      end)
-
-    %{req | graph: new_graph, edge_meta: new_edge_meta}
+    Choreo.Internal.rebuild_view(req, new_graph, virtual_edge_meta(req))
   end
 
   def zoom_predicate(req, 0) do

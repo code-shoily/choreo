@@ -342,19 +342,7 @@ end
 
 defimpl Choreo.Viewable, for: Choreo.UML do
   def rebuild(uml, new_graph) do
-    edge_ids = Map.keys(new_graph.edges)
-    edge_meta = Map.take(uml.edge_meta, edge_ids)
-
-    edge_meta =
-      Enum.reduce(edge_ids, edge_meta, fn edge_id, acc ->
-        if Map.has_key?(acc, edge_id) do
-          acc
-        else
-          Map.put(acc, edge_id, virtual_edge_meta(uml))
-        end
-      end)
-
-    %Choreo.UML{uml | graph: new_graph, edge_meta: edge_meta}
+    Choreo.Internal.rebuild_view(uml, new_graph, virtual_edge_meta(uml))
   end
 
   def zoom_predicate(_uml, 0) do

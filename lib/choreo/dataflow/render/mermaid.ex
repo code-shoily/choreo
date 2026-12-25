@@ -72,7 +72,7 @@ defmodule Choreo.Dataflow.Render.Mermaid do
 
     virtual_flow = %{graph: multi_graph, edge_meta: multi_edge_meta}
 
-    subgraphs = build_mermaid_subgraphs(flow)
+    subgraphs = Choreo.Internal.build_mermaid_subgraphs(flow)
 
     hl_nodes = MapSet.new(Keyword.get(opts, :highlighted_nodes, []) || [])
     hl_edges = MapSet.new(Keyword.get(opts, :highlighted_edges, []) || [])
@@ -100,41 +100,6 @@ defmodule Choreo.Dataflow.Render.Mermaid do
   @spec theme(atom(), keyword()) :: Theme.t()
   def theme(name \\ :default, overrides \\ []) do
     resolve_theme(name) |> Choreo.Theme.override(overrides)
-  end
-
-  # ============================================================================
-  # Subgraphs (clusters)
-  # ============================================================================
-
-  defp build_mermaid_subgraphs(flow) do
-    clusters = flow.clusters || %{}
-
-    if map_size(clusters) == 0 do
-      []
-    else
-      nodes_by_cluster =
-        flow.graph.nodes
-        |> Enum.group_by(fn {_id, data} -> data[:cluster] end)
-        |> Map.delete(nil)
-
-      Enum.flat_map(nodes_by_cluster, fn {cluster_name, nodes} ->
-        cluster = Map.get(clusters, cluster_name, %{name: cluster_name, label: cluster_name})
-        label = cluster[:label] || cluster_name
-        node_ids = Enum.map(nodes, fn {id, _data} -> id end)
-
-        if node_ids == [] do
-          []
-        else
-          [
-            %{
-              name: Yog.Utils.safe_string(cluster_name),
-              label: label,
-              node_ids: node_ids
-            }
-          ]
-        end
-      end)
-    end
   end
 
   # ============================================================================

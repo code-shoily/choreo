@@ -982,22 +982,7 @@ end
 
 defimpl Choreo.Viewable, for: Choreo.ThreatModel do
   def rebuild(diagram, new_graph) do
-    # Keep edge_meta only for edges that still exist in the new graph
-    new_edge_meta = Map.take(diagram.edge_meta, Map.keys(new_graph.edges))
-
-    # Add virtual edge metadata for edges without metadata
-    existing_ids = MapSet.new(Map.keys(new_edge_meta))
-
-    new_edge_meta =
-      Enum.reduce(Map.keys(new_graph.edges), new_edge_meta, fn eid, acc ->
-        if MapSet.member?(existing_ids, eid) do
-          acc
-        else
-          Map.put(acc, eid, virtual_edge_meta(diagram))
-        end
-      end)
-
-    %{diagram | graph: new_graph, edge_meta: new_edge_meta}
+    Choreo.Internal.rebuild_view(diagram, new_graph, virtual_edge_meta(diagram))
   end
 
   def zoom_predicate(_, 0), do: fn _, d -> d[:element_type] == :external_entity end

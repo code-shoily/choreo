@@ -905,20 +905,7 @@ end
 
 defimpl Choreo.Viewable, for: Choreo.Workflow do
   def rebuild(workflow, new_graph) do
-    new_edge_meta = Map.take(workflow.edge_meta, Map.keys(new_graph.edges))
-
-    existing_ids = MapSet.new(Map.keys(new_edge_meta))
-
-    new_edge_meta =
-      Enum.reduce(Map.keys(new_graph.edges), new_edge_meta, fn eid, acc ->
-        if MapSet.member?(existing_ids, eid) do
-          acc
-        else
-          Map.put(acc, eid, virtual_edge_meta(workflow))
-        end
-      end)
-
-    %{workflow | graph: new_graph, edge_meta: new_edge_meta}
+    Choreo.Internal.rebuild_view(workflow, new_graph, virtual_edge_meta(workflow))
   end
 
   def zoom_predicate(_, 0), do: fn _, d -> d[:node_type] in [:start, :end] end

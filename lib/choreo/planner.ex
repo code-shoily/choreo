@@ -609,13 +609,7 @@ defmodule Choreo.Planner do
 
   defimpl Choreo.Viewable do
     def rebuild(planner, new_graph) do
-      existing_ids = MapSet.new(Map.keys(new_graph.edges))
-
-      new_meta =
-        Enum.reduce(Map.keys(planner.edge_meta), %{}, fn eid, acc ->
-          if eid in existing_ids, do: Map.put(acc, eid, planner.edge_meta[eid]), else: acc
-        end)
-
+      new_meta = Map.take(planner.edge_meta, Map.keys(new_graph.edges))
       %{planner | graph: new_graph, edge_meta: new_meta}
     end
 

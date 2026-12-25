@@ -836,27 +836,7 @@ end
 
 defimpl Choreo.Viewable, for: Choreo.Dataflow do
   def rebuild(flow, new_graph) do
-    new_edge_meta =
-      flow.edge_meta
-      |> Enum.filter(fn {{from, to}, _meta} ->
-        Map.has_key?(new_graph.nodes, from) and Map.has_key?(new_graph.nodes, to)
-      end)
-      |> Map.new()
-
-    vmeta = virtual_edge_meta(flow)
-
-    new_edge_meta =
-      new_graph
-      |> Yog.all_edges()
-      |> Enum.reduce(new_edge_meta, fn {from, to, _weight}, acc ->
-        if Map.has_key?(acc, {from, to}) do
-          acc
-        else
-          Map.put(acc, {from, to}, vmeta)
-        end
-      end)
-
-    %{flow | graph: new_graph, edge_meta: new_edge_meta}
+    Choreo.Internal.rebuild_view(flow, new_graph, virtual_edge_meta(flow))
   end
 
   def zoom_predicate(_flow, 0),

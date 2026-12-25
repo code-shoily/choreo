@@ -1106,20 +1106,7 @@ end
 
 defimpl Choreo.Viewable, for: Choreo do
   def rebuild(system, new_graph) do
-    new_edge_meta = Map.take(system.edge_meta, Map.keys(new_graph.edges))
-
-    existing_ids = MapSet.new(Map.keys(new_edge_meta))
-
-    new_edge_meta =
-      Enum.reduce(Map.keys(new_graph.edges), new_edge_meta, fn eid, acc ->
-        if MapSet.member?(existing_ids, eid) do
-          acc
-        else
-          Map.put(acc, eid, virtual_edge_meta(system))
-        end
-      end)
-
-    %{system | graph: new_graph, edge_meta: new_edge_meta}
+    Choreo.Internal.rebuild_view(system, new_graph, virtual_edge_meta(system))
   end
 
   # Maps zoom tier → the node types visible at that level.

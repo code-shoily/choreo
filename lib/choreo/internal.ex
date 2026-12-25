@@ -490,4 +490,42 @@ defmodule Choreo.Internal do
       []
     end
   end
+
+  @doc """
+  Prunes `edge_meta` to edges still present in `new_graph` and populates
+  missing edges with `virtual_meta`.
+  """
+  @spec rebuild_edge_meta(map(), Yog.Multi.Graph.t() | Yog.Graph.t(), map()) :: map()
+  def rebuild_edge_meta(edge_meta, %Yog.Multi.Graph{} = new_graph, virtual_meta) do
+    edge_ids = Map.keys(new_graph.edges)
+    kept = Map.take(edge_meta, edge_ids)
+
+    Enum.reduce(edge_ids, kept, fn eid, acc ->
+      Map.put_new(acc, eid, virtual_meta)
+    end)
+  end
+
+  def rebuild_edge_meta(edge_meta, %Yog.Graph{} = new_graph, virtual_meta) do
+    kept =
+      for {{from, to}, meta} <- edge_meta,
+          Map.has_key?(new_graph.nodes, from) and Map.has_key?(new_graph.nodes, to),
+          into: %{},
+          do: {{from, to}, meta}
+
+    new_graph
+    |> Yog.all_edges()
+    |> Enum.reduce(kept, fn {from, to, _weight}, acc ->
+      Map.put_new(acc, {from, to}, virtual_meta)
+    end)
+  end
+
+  @doc """
+  Rebuilds a `Choreo.Viewable` diagram struct after a graph transform by updating
+  `:graph` and pruning/backfilling `:edge_meta`.
+  """
+  @spec rebuild_view(struct(), Yog.Multi.Graph.t() | Yog.Graph.t(), map()) :: struct()
+  def rebuild_view(diagram, new_graph, virtual_meta) do
+    new_edge_meta = rebuild_edge_meta(diagram.edge_meta, new_graph, virtual_meta)
+    %{diagram | graph: new_graph, edge_meta: new_edge_meta}
+  end
 end
