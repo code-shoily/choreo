@@ -190,7 +190,16 @@ if Code.ensure_loaded?(Kino) do
           }
         } catch (error) {
           console.error("Mermaid rendering error:", error);
-          container.innerHTML = `<div class="siren-error"><h3>Mermaid Render Error</h3><pre>${error.message || error}</pre></div>`;
+          container.textContent = "";
+          const errorEl = document.createElement("div");
+          errorEl.className = "siren-error";
+          const errorTitle = document.createElement("h3");
+          errorTitle.textContent = "Mermaid Render Error";
+          const errorPre = document.createElement("pre");
+          errorPre.textContent = (error && error.message) || String(error);
+          errorEl.appendChild(errorTitle);
+          errorEl.appendChild(errorPre);
+          container.appendChild(errorEl);
           return;
         }
 
