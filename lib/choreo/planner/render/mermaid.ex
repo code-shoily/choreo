@@ -375,25 +375,15 @@ defmodule Choreo.Planner.Render.Mermaid do
 
   defp to_flowchart(planner, opts) do
     theme = resolve_theme(Keyword.get(opts, :theme, :default))
-    direction = Keyword.get(opts, :direction, :td)
+    {hl_nodes, hl_edges} = Choreo.Render.Flowchart.highlight_sets(opts)
 
-    hl_nodes = MapSet.new(Keyword.get(opts, :highlighted_nodes, []) || [])
-    hl_edges = MapSet.new(Keyword.get(opts, :highlighted_edges, []) || [])
-
-    base =
-      Yog.Multi.Mermaid.default_options()
-      |> Map.put(:direction, direction)
-      |> Map.put(:node_shape, &node_shape_fn/2)
-      |> Map.put(:node_label, &node_label/2)
-      |> Map.put(:edge_label, fn _eid, _w -> "" end)
-      |> Map.put(:node_attributes, node_attributes_fn(theme, hl_nodes))
-      |> Map.put(:edge_attributes, edge_attributes_fn(planner, theme, hl_edges))
-      |> Map.put(:default_font_color, theme.node_fontcolor)
-      |> Map.put(:default_link_stroke, theme.edge_color)
-      |> Map.merge(Map.new(opts))
-
-    Yog.Multi.Mermaid.to_mermaid(planner.graph, base)
-    |> String.replace("stroke_dasharray", "stroke-dasharray")
+    Choreo.Render.Flowchart.render(planner.graph, theme, opts, %{
+      node_shape: &node_shape_fn/2,
+      node_label: &node_label/2,
+      edge_label: fn _eid, _w -> "" end,
+      node_attributes: node_attributes_fn(theme, hl_nodes),
+      edge_attributes: edge_attributes_fn(planner, theme, hl_edges)
+    })
   end
 
   # ============================================================================

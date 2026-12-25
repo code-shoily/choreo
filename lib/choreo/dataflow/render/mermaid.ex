@@ -26,6 +26,7 @@ defmodule Choreo.Dataflow.Render.Mermaid do
     * [Enterprise Integration Patterns](https://www.enterpriseintegrationpatterns.com/)
   """
 
+  alias Choreo.Render.Flowchart
   alias Choreo.Theme
 
   @doc """
@@ -59,39 +60,18 @@ defmodule Choreo.Dataflow.Render.Mermaid do
   @spec to_mermaid(Choreo.Dataflow.t(), keyword()) :: String.t()
   def to_mermaid(%Choreo.Dataflow{} = flow, opts \\ []) do
     theme = resolve_theme(Keyword.get(opts, :theme, :default))
-    direction = Keyword.get(opts, :direction, :td)
+    virtual_flow = Flowchart.simple_to_virtual_multi(flow)
+    {hl_nodes, hl_edges} = Flowchart.highlight_sets(opts)
 
-    {multi_graph, edge_id_map} = Choreo.Internal.to_multi_graph(flow.graph)
-
-    # Build edge_meta keyed by edge_id for the multigraph renderer
-    multi_edge_meta =
-      Map.new(edge_id_map, fn {edge_id, {from, to}} ->
-        meta = Map.get(flow.edge_meta, {from, to}, %{})
-        {edge_id, meta}
-      end)
-
-    virtual_flow = %{graph: multi_graph, edge_meta: multi_edge_meta}
-
-    subgraphs = Choreo.Internal.build_mermaid_subgraphs(flow)
-
-    hl_nodes = MapSet.new(Keyword.get(opts, :highlighted_nodes, []) || [])
-    hl_edges = MapSet.new(Keyword.get(opts, :highlighted_edges, []) || [])
-
-    base =
-      Yog.Multi.Mermaid.default_options()
-      |> Map.put(:node_label, &node_label/2)
-      |> Map.put(:edge_label, fn edge_id, _weight -> edge_label(virtual_flow, edge_id) end)
-      |> Map.put(:node_shape, &node_shape_fn/2)
-      |> Map.put(:node_attributes, node_attributes_fn(theme, hl_nodes))
-      |> Map.put(:edge_attributes, edge_attributes_fn(virtual_flow, theme, hl_edges))
-      |> Map.put(:direction, direction)
-      |> Map.put(:default_font_color, theme.node_fontcolor)
-      |> Map.merge(Map.new(opts))
-
-    base = if subgraphs != [], do: Map.put(base, :subgraphs, subgraphs), else: base
-
-    Yog.Multi.Mermaid.to_mermaid(multi_graph, base)
-    |> String.replace("stroke_dasharray", "stroke-dasharray")
+    Flowchart.render(virtual_flow.graph, theme, opts, %{
+      subgraphs: Choreo.Internal.build_mermaid_subgraphs(flow),
+      link_stroke: false,
+      node_label: &node_label/2,
+      edge_label: fn edge_id, _weight -> edge_label(virtual_flow, edge_id) end,
+      node_shape: &node_shape_fn/2,
+      node_attributes: node_attributes_fn(theme, hl_nodes),
+      edge_attributes: edge_attributes_fn(virtual_flow, theme, hl_edges)
+    })
   end
 
   @doc """

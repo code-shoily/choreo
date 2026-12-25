@@ -19,6 +19,7 @@ defmodule Choreo.DecisionTree.Render.Mermaid do
     * `Choreo.Theme` struct — full custom control
   """
 
+  alias Choreo.Render.Flowchart
   alias Choreo.Theme
 
   @doc """
@@ -52,39 +53,16 @@ defmodule Choreo.DecisionTree.Render.Mermaid do
   @spec to_mermaid(Choreo.DecisionTree.t(), keyword()) :: String.t()
   def to_mermaid(%Choreo.DecisionTree{} = tree, opts \\ []) do
     theme = resolve_theme(Keyword.get(opts, :theme, :default))
-    direction = Keyword.get(opts, :direction, :td)
+    {hl_nodes, hl_edges} = Flowchart.highlight_sets(opts)
+    virtual_tree = Flowchart.simple_to_virtual_multi(tree)
 
-    hl_nodes = MapSet.new(Keyword.get(opts, :highlighted_nodes, []) || [])
-    hl_edges = MapSet.new(Keyword.get(opts, :highlighted_edges, []) || [])
-
-    # Decision tree's underlying graph is Yog.directed() (a simple graph).
-    # Yog.Multi.Mermaid lives in the Multi namespace only, so we convert
-    # to a multi-graph before rendering. This is an intentional round-trip.
-    {multi_graph, edge_id_map} = Choreo.Internal.to_multi_graph(tree.graph)
-
-    # Build edge_meta keyed by edge_id for the multigraph renderer
-    multi_edge_meta =
-      Map.new(edge_id_map, fn {edge_id, {from, to}} ->
-        meta = Map.get(tree.edge_meta, {from, to}, %{})
-        {edge_id, meta}
-      end)
-
-    virtual_tree = %{graph: multi_graph, edge_meta: multi_edge_meta}
-
-    base =
-      Yog.Multi.Mermaid.default_options()
-      |> Map.put(:node_label, &node_label/2)
-      |> Map.put(:edge_label, fn edge_id, _weight -> edge_label(virtual_tree, edge_id) end)
-      |> Map.put(:node_shape, &node_shape_fn/2)
-      |> Map.put(:node_attributes, node_attributes_fn(theme, hl_nodes))
-      |> Map.put(:edge_attributes, edge_attributes_fn(virtual_tree, theme, hl_edges))
-      |> Map.put(:direction, direction)
-      |> Map.put(:default_font_color, theme.node_fontcolor)
-      |> Map.put(:default_link_stroke, theme.edge_color)
-      |> Map.merge(Map.new(opts))
-
-    Yog.Multi.Mermaid.to_mermaid(multi_graph, base)
-    |> String.replace("stroke_dasharray", "stroke-dasharray")
+    Flowchart.render(virtual_tree.graph, theme, opts, %{
+      node_label: &node_label/2,
+      edge_label: fn edge_id, _weight -> edge_label(virtual_tree, edge_id) end,
+      node_shape: &node_shape_fn/2,
+      node_attributes: node_attributes_fn(theme, hl_nodes),
+      edge_attributes: edge_attributes_fn(virtual_tree, theme, hl_edges)
+    })
   end
 
   @doc """

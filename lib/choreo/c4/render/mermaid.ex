@@ -50,29 +50,17 @@ defmodule Choreo.C4.Render.Mermaid do
   @spec to_mermaid(C4.t(), keyword()) :: String.t()
   def to_mermaid(%C4{} = c4, opts \\ []) do
     theme = resolve_theme(Keyword.get(opts, :theme, :default))
-    direction = Keyword.get(opts, :direction, :lr)
-    subgraphs = Choreo.Internal.build_mermaid_subgraphs(c4)
+    {hl_nodes, hl_edges} = Choreo.Render.Flowchart.highlight_sets(opts)
 
-    hl_nodes = MapSet.new(Keyword.get(opts, :highlighted_nodes, []) || [])
-    hl_edges = MapSet.new(Keyword.get(opts, :highlighted_edges, []) || [])
-
-    base_opts =
-      Yog.Multi.Mermaid.default_options()
-      |> Map.put(:direction, direction)
-      |> Map.put(:node_shape, &node_shape_fn/2)
-      |> Map.put(:node_label, &node_label/2)
-      |> Map.put(:edge_label, fn edge_id, _weight -> edge_label(c4, edge_id) end)
-      |> Map.put(:node_attributes, node_attributes_fn(theme, hl_nodes))
-      |> Map.put(:edge_attributes, edge_attributes_fn(c4, theme, hl_edges))
-      |> Map.put(:default_font_color, theme.node_fontcolor)
-      |> Map.put(:default_link_stroke, theme.edge_color)
-      |> Map.merge(Map.new(opts))
-
-    base_opts =
-      if subgraphs != [], do: Map.put(base_opts, :subgraphs, subgraphs), else: base_opts
-
-    Yog.Multi.Mermaid.to_mermaid(c4.graph, base_opts)
-    |> String.replace("stroke_dasharray", "stroke-dasharray")
+    Choreo.Render.Flowchart.render(c4.graph, theme, opts, %{
+      default_direction: :lr,
+      subgraphs: Choreo.Internal.build_mermaid_subgraphs(c4),
+      node_shape: &node_shape_fn/2,
+      node_label: &node_label/2,
+      edge_label: fn edge_id, _weight -> edge_label(c4, edge_id) end,
+      node_attributes: node_attributes_fn(theme, hl_nodes),
+      edge_attributes: edge_attributes_fn(c4, theme, hl_edges)
+    })
   end
 
   # ============================================================================
