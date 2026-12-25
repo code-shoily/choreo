@@ -294,16 +294,6 @@ defmodule Choreo.Lab.DSL.FSM do
     end
   end
 
-  defp maybe_put_label(opts, nil), do: opts
-
-  defp maybe_put_label(opts, label) when is_binary(label),
-    do: Keyword.put_new(opts, :label, label)
-
-  defp maybe_put_label(opts, label) when is_atom(label),
-    do: Keyword.put_new(opts, :label, to_string(label))
-
-  defp maybe_put_label(opts, _other), do: opts
-
   defp id_from_label(id) when is_atom(id), do: id
   defp id_from_label(id) when is_binary(id), do: slug_atom(id)
 
@@ -359,9 +349,5 @@ defmodule Choreo.Lab.DSL.FSM do
   end
 
   # Autocomplete helper stubs
-  for verb <- [:done, :edge, :final, :guard, :init, :initial, :label, :on, :start, :state] do
-    def unquote(verb)(_arg1 \\ nil, _arg2 \\ nil, _opts \\ []) do
-      raise "DSL constructor `#{unquote(verb)}` must be called inside a DSL block"
-    end
-  end
+  def_dsl_stubs([:done, :edge, :final, :guard, :init, :initial, :label, :on, :start, :state])
 end

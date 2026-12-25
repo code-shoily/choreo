@@ -332,12 +332,6 @@ defmodule Choreo.Lab.DSL.ThreatModel do
     {edge_declaration_steps(nodes, edge), env}
   end
 
-  defp edge_declaration_steps(nodes, edge) do
-    nodes
-    |> Enum.reduce([{:edge, edge}], fn node, steps -> [{:node, node} | steps] end)
-    |> Enum.reverse()
-  end
-
   defp edge_from_piped_ast(ast, env) do
     {base, modifiers} = unwrap_pipe(ast, [])
     opts = modifiers |> Enum.reduce([], &modifier_opt/2) |> normalize_edge_opts()
@@ -522,29 +516,8 @@ defmodule Choreo.Lab.DSL.ThreatModel do
     %{id: id, opts: opts}
   end
 
-  defp node_id_and_opts(var, positional, opts, meta) do
-    {explicit_id, opts} = Keyword.pop(opts, :id)
-
-    cond do
-      length(positional) > 1 ->
-        raise ArgumentError,
-              "threat-model node constructors take at most one positional label/id#{line_suffix(meta)}"
-
-      explicit_id != nil ->
-        {explicit_id, maybe_put_label(opts, List.first(positional))}
-
-      var != nil ->
-        {var, maybe_put_label(opts, List.first(positional))}
-
-      positional != [] ->
-        label_or_id = List.first(positional)
-        {id_from_label(label_or_id), maybe_put_label(opts, label_or_id)}
-
-      true ->
-        raise ArgumentError,
-              "inline threat-model node constructors need a label/id or `id:` option#{line_suffix(meta)}"
-    end
-  end
+  defp node_id_and_opts(var, positional, opts, meta),
+    do: node_id_and_opts(var, positional, opts, meta, "threat model")
 
   defp boundary_id_and_opts(var, positional, opts, meta) do
     {explicit_id, opts} = Keyword.pop(opts, :id)
@@ -568,24 +541,6 @@ defmodule Choreo.Lab.DSL.ThreatModel do
         raise ArgumentError,
               "inline threat-model boundary constructors need a label/id or `id:` option#{line_suffix(meta)}"
     end
-  end
-
-  defp maybe_put_label(opts, nil), do: opts
-
-  defp maybe_put_label(opts, label) when is_binary(label),
-    do: Keyword.put_new(opts, :label, label)
-
-  defp maybe_put_label(opts, label) when is_atom(label),
-    do: Keyword.put_new(opts, :label, to_string(label))
-
-  defp maybe_put_label(opts, _other), do: opts
-
-  defp id_from_label(id) when is_atom(id), do: id
-  defp id_from_label(id) when is_binary(id), do: slug_atom(id)
-
-  defp id_from_label(other) do
-    raise ArgumentError,
-          "inline threat-model node label/id must be a string or atom, got #{inspect(other)}"
   end
 
   defp boundary_id_from_label(id) when is_atom(id), do: to_string(id)
@@ -627,11 +582,6 @@ defmodule Choreo.Lab.DSL.ThreatModel do
     opts
     |> normalize_label_alias(:with)
     |> normalize_edge_aliases()
-  end
-
-  defp normalize_label_alias(opts, key) do
-    {value, opts} = Keyword.pop(opts, key)
-    if value == nil, do: opts, else: Keyword.put_new(opts, :label, value)
   end
 
   defp normalize_edge_aliases(opts) do
@@ -698,47 +648,43 @@ defmodule Choreo.Lab.DSL.ThreatModel do
   end
 
   # Autocomplete helper stubs
-  for verb <- [
-        :actor,
-        :api,
-        :authenticated,
-        :boundary,
-        :bucket,
-        :cache,
-        :carries,
-        :client,
-        :controls,
-        :data_flow,
-        :data_store,
-        :database,
-        :db,
-        :edge,
-        :encrypted,
-        :external,
-        :external_entity,
-        :flow,
-        :function,
-        :label,
-        :on,
-        :process,
-        :protects,
-        :protocol,
-        :queue,
-        :reads,
-        :sends,
-        :sensitivity,
-        :service,
-        :store,
-        :third_party,
-        :trust_boundary,
-        :unencrypted,
-        :user,
-        :worker,
-        :writes,
-        :zone
-      ] do
-    def unquote(verb)(_arg1 \\ nil, _arg2 \\ nil, _opts \\ []) do
-      raise "DSL constructor `#{unquote(verb)}` must be called inside a DSL block"
-    end
-  end
+  def_dsl_stubs([
+    :actor,
+    :api,
+    :authenticated,
+    :boundary,
+    :bucket,
+    :cache,
+    :carries,
+    :client,
+    :controls,
+    :data_flow,
+    :data_store,
+    :database,
+    :db,
+    :edge,
+    :encrypted,
+    :external,
+    :external_entity,
+    :flow,
+    :function,
+    :label,
+    :on,
+    :process,
+    :protects,
+    :protocol,
+    :queue,
+    :reads,
+    :sends,
+    :sensitivity,
+    :service,
+    :store,
+    :third_party,
+    :trust_boundary,
+    :unencrypted,
+    :user,
+    :worker,
+    :writes,
+    :zone
+  ])
 end

@@ -338,12 +338,6 @@ defmodule Choreo.Lab.DSL.Infrastructure do
     unsupported_statement!(other, nil)
   end
 
-  defp edge_declaration_steps(nodes, edge) do
-    nodes
-    |> Enum.reduce([{:edge, edge}], fn node, steps -> [{:node, node} | steps] end)
-    |> Enum.reverse()
-  end
-
   defp edge_from_piped_ast(ast, env) do
     {base, modifiers} = unwrap_pipe(ast, [])
     opts = modifiers |> Enum.reduce([], &modifier_opt/2) |> normalize_edge_opts()
@@ -467,79 +461,11 @@ defmodule Choreo.Lab.DSL.Infrastructure do
           "expected infrastructure cluster constructor, got #{Macro.to_string(other)}#{line_suffix(meta)}"
   end
 
-  defp node_id_and_opts(var, positional, opts, meta) do
-    {explicit_id, opts} = Keyword.pop(opts, :id)
+  defp node_id_and_opts(var, positional, opts, meta),
+    do: node_id_and_opts(var, positional, opts, meta, "infrastructure")
 
-    cond do
-      length(positional) > 1 ->
-        raise ArgumentError,
-              "node constructors take at most one positional label/id#{line_suffix(meta)}"
-
-      explicit_id != nil ->
-        {explicit_id, maybe_put_label(opts, List.first(positional))}
-
-      var != nil ->
-        {var, maybe_put_label(opts, List.first(positional))}
-
-      positional != [] ->
-        label_or_id = List.first(positional)
-        {id_from_label(label_or_id), maybe_put_label(opts, label_or_id)}
-
-      true ->
-        raise ArgumentError,
-              "inline infrastructure node constructors need a label/id or `id:` option#{line_suffix(meta)}"
-    end
-  end
-
-  defp cluster_id_and_opts(var, positional, opts, meta) do
-    {explicit_id, opts} = Keyword.pop(opts, :id)
-
-    cond do
-      length(positional) > 1 ->
-        raise ArgumentError,
-              "cluster constructors take at most one positional label/id#{line_suffix(meta)}"
-
-      explicit_id != nil ->
-        {to_string(explicit_id), maybe_put_label(opts, List.first(positional))}
-
-      var != nil ->
-        {to_string(var), maybe_put_label(opts, List.first(positional))}
-
-      positional != [] ->
-        label_or_id = List.first(positional)
-        {cluster_id_from_label(label_or_id), maybe_put_label(opts, label_or_id)}
-
-      true ->
-        raise ArgumentError,
-              "inline infrastructure cluster constructors need a label/id or `id:` option#{line_suffix(meta)}"
-    end
-  end
-
-  defp maybe_put_label(opts, nil), do: opts
-
-  defp maybe_put_label(opts, label) when is_binary(label),
-    do: Keyword.put_new(opts, :label, label)
-
-  defp maybe_put_label(opts, label) when is_atom(label),
-    do: Keyword.put_new(opts, :label, to_string(label))
-
-  defp maybe_put_label(opts, _other), do: opts
-
-  defp id_from_label(id) when is_atom(id), do: id
-  defp id_from_label(id) when is_binary(id), do: slug_atom(id)
-
-  defp id_from_label(other) do
-    raise ArgumentError,
-          "inline infrastructure node label/id must be a string or atom, got #{inspect(other)}"
-  end
-
-  defp cluster_id_from_label(id) when is_atom(id), do: to_string(id)
-  defp cluster_id_from_label(id) when is_binary(id), do: id |> slug_atom() |> to_string()
-
-  defp cluster_id_from_label(other) do
-    raise ArgumentError,
-          "inline infrastructure cluster label/id must be a string or atom, got #{inspect(other)}"
-  end
+  defp cluster_id_and_opts(var, positional, opts, meta),
+    do: cluster_id_and_opts(var, positional, opts, meta, "infrastructure")
 
   defp resolve_cluster_option(opts, key, env, meta) do
     case Keyword.fetch(opts, key) do
@@ -635,41 +561,37 @@ defmodule Choreo.Lab.DSL.Infrastructure do
   end
 
   # Autocomplete helper stubs
-  for verb <- [
-        :cache,
-        :client,
-        :cluster,
-        :compute,
-        :cost,
-        :custom,
-        :database,
-        :db,
-        :edge,
-        :external,
-        :gateway,
-        :internet,
-        :label,
-        :lb,
-        :load_balancer,
-        :managed_db,
-        :network,
-        :node,
-        :object_store,
-        :on,
-        :private_subnet,
-        :protocol,
-        :public_subnet,
-        :queue,
-        :service,
-        :storage,
-        :subnet_private,
-        :subnet_public,
-        :type,
-        :user,
-        :vpc
-      ] do
-    def unquote(verb)(_arg1 \\ nil, _arg2 \\ nil, _opts \\ []) do
-      raise "DSL constructor `#{unquote(verb)}` must be called inside a DSL block"
-    end
-  end
+  def_dsl_stubs([
+    :cache,
+    :client,
+    :cluster,
+    :compute,
+    :cost,
+    :custom,
+    :database,
+    :db,
+    :edge,
+    :external,
+    :gateway,
+    :internet,
+    :label,
+    :lb,
+    :load_balancer,
+    :managed_db,
+    :network,
+    :node,
+    :object_store,
+    :on,
+    :private_subnet,
+    :protocol,
+    :public_subnet,
+    :queue,
+    :service,
+    :storage,
+    :subnet_private,
+    :subnet_public,
+    :type,
+    :user,
+    :vpc
+  ])
 end

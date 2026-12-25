@@ -297,12 +297,6 @@ defmodule Choreo.Lab.DSL.C4 do
     {edge_declaration_steps(nodes, edge), env}
   end
 
-  defp edge_declaration_steps(nodes, edge) do
-    nodes
-    |> Enum.reduce([{:edge, edge}], fn node, steps -> [{:node, node} | steps] end)
-    |> Enum.reverse()
-  end
-
   defp node_steps(nil), do: []
   defp node_steps(node), do: [{:node, node}]
 
@@ -429,90 +423,11 @@ defmodule Choreo.Lab.DSL.C4 do
     %{id: id, builder: builder, opts: opts}
   end
 
-  defp node_id_and_opts(var, positional, opts, meta) do
-    {explicit_id, opts} = Keyword.pop(opts, :id)
+  defp node_id_and_opts(var, positional, opts, meta),
+    do: node_id_and_opts(var, positional, opts, meta, "C4")
 
-    cond do
-      length(positional) > 1 ->
-        raise ArgumentError,
-              "node constructors take at most one positional label/id#{line_suffix(meta)}"
-
-      explicit_id != nil ->
-        {explicit_id, maybe_put_label(opts, List.first(positional))}
-
-      var != nil ->
-        {var, maybe_put_label(opts, List.first(positional))}
-
-      positional != [] ->
-        label_or_id = List.first(positional)
-        {id_from_label(label_or_id), maybe_put_label(opts, label_or_id)}
-
-      true ->
-        raise ArgumentError,
-              "inline C4 node constructors need a label/id or `id:` option#{line_suffix(meta)}"
-    end
-  end
-
-  defp cluster_id_and_opts(var, positional, opts, meta) do
-    {explicit_id, opts} = Keyword.pop(opts, :id)
-
-    cond do
-      length(positional) > 1 ->
-        raise ArgumentError,
-              "cluster constructors take at most one positional label/id#{line_suffix(meta)}"
-
-      explicit_id != nil ->
-        {ensure_cluster_prefix(explicit_id), maybe_put_label(opts, List.first(positional))}
-
-      var != nil ->
-        {ensure_cluster_prefix(var), maybe_put_label(opts, List.first(positional))}
-
-      positional != [] ->
-        label_or_id = List.first(positional)
-
-        {label_or_id |> cluster_id_from_label() |> ensure_cluster_prefix(),
-         maybe_put_label(opts, label_or_id)}
-
-      true ->
-        raise ArgumentError,
-              "inline C4 cluster constructors need a label/id or `id:` option#{line_suffix(meta)}"
-    end
-  end
-
-  defp maybe_put_label(opts, nil), do: opts
-
-  defp maybe_put_label(opts, label) when is_binary(label),
-    do: Keyword.put_new(opts, :label, label)
-
-  defp maybe_put_label(opts, label) when is_atom(label),
-    do: Keyword.put_new(opts, :label, to_string(label))
-
-  defp maybe_put_label(opts, _other), do: opts
-
-  defp id_from_label(id) when is_atom(id), do: id
-  defp id_from_label(id) when is_binary(id), do: slug_atom(id)
-
-  defp id_from_label(other),
-    do:
-      raise(
-        ArgumentError,
-        "inline C4 node label/id must be a string or atom, got #{inspect(other)}"
-      )
-
-  defp cluster_id_from_label(id) when is_atom(id), do: to_string(id)
-  defp cluster_id_from_label(id) when is_binary(id), do: id |> slug_atom() |> to_string()
-
-  defp cluster_id_from_label(other),
-    do:
-      raise(
-        ArgumentError,
-        "inline C4 cluster label/id must be a string or atom, got #{inspect(other)}"
-      )
-
-  defp ensure_cluster_prefix(id) do
-    id = to_string(id)
-    if String.starts_with?(id, "cluster_"), do: id, else: "cluster_" <> id
-  end
+  defp cluster_id_and_opts(var, positional, opts, meta),
+    do: cluster_id_and_opts(var, positional, opts, meta, "C4", prefix: true)
 
   defp resolve_node_references(opts, env, meta) do
     resolve_node_option(opts, :parent, env, meta)
@@ -575,11 +490,6 @@ defmodule Choreo.Lab.DSL.C4 do
     opts
     |> normalize_label_alias(:with)
     |> normalize_edge_aliases()
-  end
-
-  defp normalize_label_alias(opts, key) do
-    {value, opts} = Keyword.pop(opts, key)
-    if value == nil, do: opts, else: Keyword.put_new(opts, :label, value)
   end
 
   defp normalize_edge_aliases(opts) do
@@ -648,43 +558,39 @@ defmodule Choreo.Lab.DSL.C4 do
   end
 
   # Autocomplete helper stubs
-  for verb <- [
-        :actor,
-        :app,
-        :application,
-        :boundary,
-        :calls,
-        :cluster,
-        :component,
-        :consumes,
-        :container,
-        :database,
-        :datastore,
-        :depends,
-        :edge,
-        :external_system,
-        :group,
-        :in_scope,
-        :module,
-        :on,
-        :person,
-        :publishes,
-        :reads,
-        :relates,
-        :routes,
-        :scope,
-        :sends,
-        :service,
-        :software_system,
-        :system,
-        :technology,
-        :type,
-        :user,
-        :uses,
-        :writes
-      ] do
-    def unquote(verb)(_arg1 \\ nil, _arg2 \\ nil, _opts \\ []) do
-      raise "DSL constructor `#{unquote(verb)}` must be called inside a DSL block"
-    end
-  end
+  def_dsl_stubs([
+    :actor,
+    :app,
+    :application,
+    :boundary,
+    :calls,
+    :cluster,
+    :component,
+    :consumes,
+    :container,
+    :database,
+    :datastore,
+    :depends,
+    :edge,
+    :external_system,
+    :group,
+    :in_scope,
+    :module,
+    :on,
+    :person,
+    :publishes,
+    :reads,
+    :relates,
+    :routes,
+    :scope,
+    :sends,
+    :service,
+    :software_system,
+    :system,
+    :technology,
+    :type,
+    :user,
+    :uses,
+    :writes
+  ])
 end

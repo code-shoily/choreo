@@ -354,12 +354,6 @@ defmodule Choreo.Lab.DSL.Domain do
     {edge_declaration_steps(nodes, edge), env}
   end
 
-  defp edge_declaration_steps(nodes, edge) do
-    nodes
-    |> Enum.reverse()
-    |> Enum.reduce([{:edge, edge}], fn node, steps -> [{:node, node} | steps] end)
-  end
-
   defp edge_from_piped_ast(ast, env) do
     {base, modifiers} = unwrap_pipe(ast, [])
     opts = modifiers |> Enum.reduce([], &modifier_opt/2) |> normalize_edge_opts()
@@ -476,79 +470,11 @@ defmodule Choreo.Lab.DSL.Domain do
     %{id: id, builder: :add_context_boundary, opts: opts}
   end
 
-  defp node_id_and_opts(var, positional, opts, meta) do
-    {explicit_id, opts} = Keyword.pop(opts, :id)
+  defp node_id_and_opts(var, positional, opts, meta),
+    do: node_id_and_opts(var, positional, opts, meta, "domain")
 
-    cond do
-      length(positional) > 1 ->
-        raise ArgumentError,
-              "domain node constructors take at most one positional label/id#{line_suffix(meta)}"
-
-      explicit_id != nil ->
-        {explicit_id, maybe_put_label(opts, List.first(positional))}
-
-      var != nil ->
-        {var, maybe_put_label(opts, List.first(positional))}
-
-      positional != [] ->
-        label_or_id = List.first(positional)
-        {id_from_label(label_or_id), maybe_put_label(opts, label_or_id)}
-
-      true ->
-        raise ArgumentError,
-              "inline domain node constructors need a label/id or `id:` option#{line_suffix(meta)}"
-    end
-  end
-
-  defp cluster_id_and_opts(var, positional, opts, meta) do
-    {explicit_id, opts} = Keyword.pop(opts, :id)
-
-    cond do
-      length(positional) > 1 ->
-        raise ArgumentError,
-              "domain cluster constructors take at most one positional label/id#{line_suffix(meta)}"
-
-      explicit_id != nil ->
-        {to_string(explicit_id), maybe_put_label(opts, List.first(positional))}
-
-      var != nil ->
-        {to_string(var), maybe_put_label(opts, List.first(positional))}
-
-      positional != [] ->
-        label_or_id = List.first(positional)
-        {cluster_id_from_label(label_or_id), maybe_put_label(opts, label_or_id)}
-
-      true ->
-        raise ArgumentError,
-              "inline domain cluster constructors need a label/id or `id:` option#{line_suffix(meta)}"
-    end
-  end
-
-  defp maybe_put_label(opts, nil), do: opts
-
-  defp maybe_put_label(opts, label) when is_binary(label),
-    do: Keyword.put_new(opts, :label, label)
-
-  defp maybe_put_label(opts, label) when is_atom(label),
-    do: Keyword.put_new(opts, :label, to_string(label))
-
-  defp maybe_put_label(opts, _other), do: opts
-
-  defp id_from_label(id) when is_atom(id), do: id
-  defp id_from_label(id) when is_binary(id), do: slug_atom(id)
-
-  defp id_from_label(other) do
-    raise ArgumentError,
-          "inline domain node label/id must be a string or atom, got #{inspect(other)}"
-  end
-
-  defp cluster_id_from_label(id) when is_atom(id), do: to_string(id)
-  defp cluster_id_from_label(id) when is_binary(id), do: id |> slug_atom() |> to_string()
-
-  defp cluster_id_from_label(other) do
-    raise ArgumentError,
-          "inline domain cluster label/id must be a string or atom, got #{inspect(other)}"
-  end
+  defp cluster_id_and_opts(var, positional, opts, meta),
+    do: cluster_id_and_opts(var, positional, opts, meta, "domain")
 
   defp resolve_cluster_option(opts, key, env, meta) do
     case Keyword.fetch(opts, key) do
@@ -604,11 +530,6 @@ defmodule Choreo.Lab.DSL.Domain do
     opts
     |> normalize_label_alias(:with)
     |> normalize_edge_aliases()
-  end
-
-  defp normalize_label_alias(opts, key) do
-    {value, opts} = Keyword.pop(opts, key)
-    if value == nil, do: opts, else: Keyword.put_new(opts, :label, value)
   end
 
   defp normalize_edge_aliases(opts) do
@@ -698,51 +619,47 @@ defmodule Choreo.Lab.DSL.Domain do
   end
 
   # Autocomplete helper stubs
-  for verb <- [
-        :acl,
-        :actor,
-        :aggregate,
-        :anti_corruption,
-        :anti_corruption_layer,
-        :boundary,
-        :bounded_context,
-        :command,
-        :conformist,
-        :connects,
-        :context,
-        :context_boundary,
-        :context_cluster,
-        :customer_supplier,
-        :data_type,
-        :domain_event,
-        :edge,
-        :emits,
-        :entity,
-        :event,
-        :external,
-        :external_system,
-        :handles,
-        :initiates,
-        :notifies,
-        :on,
-        :open_host_service,
-        :policy,
-        :process,
-        :projection,
-        :projects_to,
-        :published_language,
-        :read_model,
-        :saga,
-        :scenario,
-        :shared_kernel,
-        :translates_via,
-        :triggers,
-        :type,
-        :user,
-        :workflow
-      ] do
-    def unquote(verb)(_arg1 \\ nil, _arg2 \\ nil, _opts \\ []) do
-      raise "DSL constructor `#{unquote(verb)}` must be called inside a DSL block"
-    end
-  end
+  def_dsl_stubs([
+    :acl,
+    :actor,
+    :aggregate,
+    :anti_corruption,
+    :anti_corruption_layer,
+    :boundary,
+    :bounded_context,
+    :command,
+    :conformist,
+    :connects,
+    :context,
+    :context_boundary,
+    :context_cluster,
+    :customer_supplier,
+    :data_type,
+    :domain_event,
+    :edge,
+    :emits,
+    :entity,
+    :event,
+    :external,
+    :external_system,
+    :handles,
+    :initiates,
+    :notifies,
+    :on,
+    :open_host_service,
+    :policy,
+    :process,
+    :projection,
+    :projects_to,
+    :published_language,
+    :read_model,
+    :saga,
+    :scenario,
+    :shared_kernel,
+    :translates_via,
+    :triggers,
+    :type,
+    :user,
+    :workflow
+  ])
 end

@@ -252,52 +252,13 @@ defmodule Choreo.Lab.DSL.DecisionTree do
     %{id: id, builder: builder, opts: opts}
   end
 
-  defp node_id_and_opts(var, positional, opts, meta) do
-    {explicit_id, opts} = Keyword.pop(opts, :id)
-
-    cond do
-      length(positional) > 1 ->
-        raise ArgumentError,
-              "decision-tree node constructors take at most one positional label/id#{line_suffix(meta)}"
-
-      explicit_id != nil ->
-        {explicit_id, maybe_put_label(opts, List.first(positional))}
-
-      var != nil ->
-        {var, maybe_put_label(opts, List.first(positional))}
-
-      positional != [] ->
-        label_or_id = List.first(positional)
-        {id_from_label(label_or_id), maybe_put_label(opts, label_or_id)}
-
-      true ->
-        raise ArgumentError,
-              "inline decision-tree node constructors need a label/id or `id:` option#{line_suffix(meta)}"
-    end
-  end
+  defp node_id_and_opts(var, positional, opts, meta),
+    do: node_id_and_opts(var, positional, opts, meta, "decision-tree")
 
   defp maybe_put_feature(:add_outcome, opts), do: opts
 
   defp maybe_put_feature(_builder, opts) do
     Keyword.put_new(opts, :feature, Keyword.get(opts, :label, ""))
-  end
-
-  defp maybe_put_label(opts, nil), do: opts
-
-  defp maybe_put_label(opts, label) when is_binary(label),
-    do: Keyword.put_new(opts, :label, label)
-
-  defp maybe_put_label(opts, label) when is_atom(label),
-    do: Keyword.put_new(opts, :label, to_string(label))
-
-  defp maybe_put_label(opts, _other), do: opts
-
-  defp id_from_label(id) when is_atom(id), do: id
-  defp id_from_label(id) when is_binary(id), do: slug_atom(id)
-
-  defp id_from_label(other) do
-    raise ArgumentError,
-          "inline decision-tree node label/id must be a string or atom, got #{inspect(other)}"
   end
 
   defp condition_from_opts(opts, meta) do
@@ -366,22 +327,18 @@ defmodule Choreo.Lab.DSL.DecisionTree do
   end
 
   # Autocomplete helper stubs
-  for verb <- [
-        :branch,
-        :condition,
-        :decision,
-        :edge,
-        :label,
-        :leaf,
-        :on,
-        :outcome,
-        :question,
-        :result,
-        :root,
-        :when_
-      ] do
-    def unquote(verb)(_arg1 \\ nil, _arg2 \\ nil, _opts \\ []) do
-      raise "DSL constructor `#{unquote(verb)}` must be called inside a DSL block"
-    end
-  end
+  def_dsl_stubs([
+    :branch,
+    :condition,
+    :decision,
+    :edge,
+    :label,
+    :leaf,
+    :on,
+    :outcome,
+    :question,
+    :result,
+    :root,
+    :when_
+  ])
 end

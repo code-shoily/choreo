@@ -497,16 +497,6 @@ defmodule Choreo.Lab.DSL.UML do
           "UML function declarations require name and optional arity#{line_suffix(meta)}"
   end
 
-  defp maybe_put_label(opts, nil), do: opts
-
-  defp maybe_put_label(opts, label) when is_binary(label),
-    do: Keyword.put_new(opts, :label, label)
-
-  defp maybe_put_label(opts, label) when is_atom(label),
-    do: Keyword.put_new(opts, :label, to_string(label))
-
-  defp maybe_put_label(opts, _other), do: opts
-
   defp id_from_label(id) when is_atom(id), do: id
   defp id_from_label(id) when is_binary(id), do: slug_atom(id)
 
@@ -519,11 +509,6 @@ defmodule Choreo.Lab.DSL.UML do
     opts
     |> normalize_label_alias(:with)
     |> normalize_relationship_aliases()
-  end
-
-  defp normalize_label_alias(opts, key) do
-    {value, opts} = Keyword.pop(opts, key)
-    if value == nil, do: opts, else: Keyword.put_new(opts, :label, value)
   end
 
   defp normalize_relationship_aliases(opts) do
@@ -570,37 +555,33 @@ defmodule Choreo.Lab.DSL.UML do
   end
 
   # Autocomplete helper stubs
-  for verb <- [
-        :associates,
-        :association,
-        :attr,
-        :attribute,
-        :behavior,
-        :class,
-        :dependency,
-        :depends,
-        :edge,
-        :extends,
-        :field,
-        :function,
-        :has,
-        :implements,
-        :inherits,
-        :interface,
-        :method,
-        :on,
-        :operation,
-        :private,
-        :protected,
-        :protocol,
-        :public,
-        :realizes,
-        :struct,
-        :type,
-        :uses
-      ] do
-    def unquote(verb)(_arg1 \\ nil, _arg2 \\ nil, _opts \\ []) do
-      raise "DSL constructor `#{unquote(verb)}` must be called inside a DSL block"
-    end
-  end
+  def_dsl_stubs([
+    :associates,
+    :association,
+    :attr,
+    :attribute,
+    :behavior,
+    :class,
+    :dependency,
+    :depends,
+    :edge,
+    :extends,
+    :field,
+    :function,
+    :has,
+    :implements,
+    :inherits,
+    :interface,
+    :method,
+    :on,
+    :operation,
+    :private,
+    :protected,
+    :protocol,
+    :public,
+    :realizes,
+    :struct,
+    :type,
+    :uses
+  ])
 end

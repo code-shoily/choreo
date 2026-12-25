@@ -508,16 +508,6 @@ defmodule Choreo.Lab.DSL.ERD do
   defp column_kind(name) when name in [:fk, :foreign_key], do: :fk
   defp column_kind(_name), do: nil
 
-  defp maybe_put_label(opts, nil), do: opts
-
-  defp maybe_put_label(opts, label) when is_binary(label),
-    do: Keyword.put_new(opts, :label, label)
-
-  defp maybe_put_label(opts, label) when is_atom(label),
-    do: Keyword.put_new(opts, :label, to_string(label))
-
-  defp maybe_put_label(opts, _other), do: opts
-
   defp id_from_label(id) when is_atom(id), do: id
   defp id_from_label(id) when is_binary(id), do: slug_atom(id)
 
@@ -537,11 +527,6 @@ defmodule Choreo.Lab.DSL.ERD do
   defp normalize_column_alias(opts, from_key, to_key) do
     {value, opts} = Keyword.pop(opts, from_key)
     if value == nil, do: opts, else: Keyword.put_new(opts, to_key, value)
-  end
-
-  defp normalize_label_alias(opts, key) do
-    {value, opts} = Keyword.pop(opts, key)
-    if value == nil, do: opts, else: Keyword.put_new(opts, :label, value)
   end
 
   defp normalize_cardinality_aliases(opts) do
@@ -587,35 +572,31 @@ defmodule Choreo.Lab.DSL.ERD do
   end
 
   # Autocomplete helper stubs
-  for verb <- [
-        :column,
-        :columns,
-        :edge,
-        :entity,
-        :exactly_one_to_many,
-        :field,
-        :fk,
-        :foreign_key,
-        :from,
-        :from_column,
-        :has_and_belongs_to_many,
-        :has_at_least_one,
-        :has_many,
-        :has_one,
-        :many_to_many,
-        :maybe_has_many,
-        :on,
-        :one_to_many,
-        :one_to_one,
-        :pk,
-        :primary_key,
-        :table,
-        :to,
-        :to_column,
-        :zero_or_one_to_many
-      ] do
-    def unquote(verb)(_arg1 \\ nil, _arg2 \\ nil, _opts \\ []) do
-      raise "DSL constructor `#{unquote(verb)}` must be called inside a DSL block"
-    end
-  end
+  def_dsl_stubs([
+    :column,
+    :columns,
+    :edge,
+    :entity,
+    :exactly_one_to_many,
+    :field,
+    :fk,
+    :foreign_key,
+    :from,
+    :from_column,
+    :has_and_belongs_to_many,
+    :has_at_least_one,
+    :has_many,
+    :has_one,
+    :many_to_many,
+    :maybe_has_many,
+    :on,
+    :one_to_many,
+    :one_to_one,
+    :pk,
+    :primary_key,
+    :table,
+    :to,
+    :to_column,
+    :zero_or_one_to_many
+  ])
 end

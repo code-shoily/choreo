@@ -206,12 +206,6 @@ defmodule Choreo.Lab.DSL.MindMap do
 
   defp statement_steps(other, _env), do: unsupported_statement!(other, nil)
 
-  defp edge_declaration_steps(nodes, edge) do
-    nodes
-    |> Enum.reduce([{:edge, edge}], fn node, steps -> [{:node, node} | steps] end)
-    |> Enum.reverse()
-  end
-
   defp edge_from_piped_ast(ast, env) do
     {base, modifiers} = unwrap_pipe(ast, [])
     opts = modifiers |> Enum.reduce([], &modifier_opt/2) |> normalize_edge_opts()
@@ -321,71 +315,21 @@ defmodule Choreo.Lab.DSL.MindMap do
           "expected mind-map node constructor, got #{Macro.to_string(other)}#{line_suffix(meta)}"
   end
 
-  defp node_id_and_opts(var, positional, opts, meta) do
-    {explicit_id, opts} = Keyword.pop(opts, :id)
-
-    cond do
-      length(positional) > 1 ->
-        raise ArgumentError,
-              "mind-map node constructors take at most one positional label/id#{line_suffix(meta)}"
-
-      explicit_id != nil ->
-        {explicit_id, maybe_put_label(opts, List.first(positional))}
-
-      var != nil ->
-        {var, maybe_put_label(opts, List.first(positional))}
-
-      positional != [] ->
-        label_or_id = List.first(positional)
-        {id_from_label(label_or_id), maybe_put_label(opts, label_or_id)}
-
-      true ->
-        raise ArgumentError,
-              "inline mind-map node constructors need a label/id or `id:` option#{line_suffix(meta)}"
-    end
-  end
-
-  defp maybe_put_label(opts, nil), do: opts
-
-  defp maybe_put_label(opts, label) when is_binary(label),
-    do: Keyword.put_new(opts, :label, label)
-
-  defp maybe_put_label(opts, label) when is_atom(label),
-    do: Keyword.put_new(opts, :label, to_string(label))
-
-  defp maybe_put_label(opts, _other), do: opts
-
-  defp id_from_label(id) when is_atom(id), do: id
-  defp id_from_label(id) when is_binary(id), do: slug_atom(id)
-
-  defp id_from_label(other) do
-    raise ArgumentError,
-          "inline mind-map node label/id must be a string or atom, got #{inspect(other)}"
-  end
+  defp node_id_and_opts(var, positional, opts, meta),
+    do: node_id_and_opts(var, positional, opts, meta, "mind-map")
 
   defp normalize_edge_opts(opts) do
     opts
     |> normalize_label_alias(:with)
-    |> normalize_label_alias(:branch)
-    |> normalize_label_alias(:associate)
-    |> normalize_label_alias(:association)
+    |> normalize_mind_map_edge_alias(:branch, :branch)
+    |> normalize_mind_map_edge_alias(:associate, :associate)
+    |> normalize_mind_map_edge_alias(:association, :associate)
   end
 
-  defp normalize_label_alias(opts, key) do
-    {value, opts} = Keyword.pop(opts, key)
-
-    cond do
-      value == nil ->
-        opts
-
-      key == :branch ->
-        opts |> Keyword.put_new(:type, :branch) |> Keyword.put_new(:label, value)
-
-      key in [:associate, :association] ->
-        opts |> Keyword.put_new(:type, :associate) |> Keyword.put_new(:label, value)
-
-      true ->
-        Keyword.put_new(opts, :label, value)
+  defp normalize_mind_map_edge_alias(opts, key, edge_type) do
+    case Keyword.pop(opts, key) do
+      {nil, opts} -> opts
+      {value, opts} -> opts |> Keyword.put_new(:type, edge_type) |> Keyword.put_new(:label, value)
     end
   end
 
@@ -450,21 +394,17 @@ defmodule Choreo.Lab.DSL.MindMap do
   end
 
   # Autocomplete helper stubs
-  for verb <- [
-        :associate,
-        :association,
-        :branch,
-        :edge,
-        :label,
-        :note,
-        :on,
-        :root,
-        :subtopic,
-        :topic,
-        :type
-      ] do
-    def unquote(verb)(_arg1 \\ nil, _arg2 \\ nil, _opts \\ []) do
-      raise "DSL constructor `#{unquote(verb)}` must be called inside a DSL block"
-    end
-  end
+  def_dsl_stubs([
+    :associate,
+    :association,
+    :branch,
+    :edge,
+    :label,
+    :note,
+    :on,
+    :root,
+    :subtopic,
+    :topic,
+    :type
+  ])
 end

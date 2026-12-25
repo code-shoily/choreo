@@ -253,12 +253,6 @@ defmodule Choreo.Lab.DSL.Planner do
     {edge_declaration_steps(nodes, edge), env}
   end
 
-  defp edge_declaration_steps(nodes, edge) do
-    nodes
-    |> Enum.reduce([{:edge, edge}], fn node, steps -> [{:node, node} | steps] end)
-    |> Enum.reverse()
-  end
-
   defp edge_from_piped_ast(ast, env) do
     {base, modifiers} = unwrap_pipe(ast, [])
     opts = modifiers |> Enum.reduce([], &modifier_opt/2) |> normalize_edge_opts()
@@ -430,11 +424,6 @@ defmodule Choreo.Lab.DSL.Planner do
     |> normalize_edge_aliases()
   end
 
-  defp normalize_label_alias(opts, key) do
-    {value, opts} = Keyword.pop(opts, key)
-    if value == nil, do: opts, else: Keyword.put_new(opts, :label, value)
-  end
-
   defp normalize_edge_aliases(opts) do
     Enum.reduce(@edge_verbs, opts, fn key, acc ->
       {value, acc} = Keyword.pop(acc, key)
@@ -526,37 +515,33 @@ defmodule Choreo.Lab.DSL.Planner do
   end
 
   # Autocomplete helper stubs
-  for verb <- [
-        :after,
-        :assign,
-        :assigned_to,
-        :blocks,
-        :bug,
-        :contains,
-        :depends,
-        :depends_on,
-        :edge,
-        :label,
-        :milestone,
-        :on,
-        :owner,
-        :person,
-        :phase,
-        :relates,
-        :relates_to,
-        :release,
-        :story,
-        :tag,
-        :tagged,
-        :tagged_with,
-        :task,
-        :todo,
-        :type,
-        :user,
-        :work
-      ] do
-    def unquote(verb)(_arg1 \\ nil, _arg2 \\ nil, _opts \\ []) do
-      raise "DSL constructor `#{unquote(verb)}` must be called inside a DSL block"
-    end
-  end
+  def_dsl_stubs([
+    :after,
+    :assign,
+    :assigned_to,
+    :blocks,
+    :bug,
+    :contains,
+    :depends,
+    :depends_on,
+    :edge,
+    :label,
+    :milestone,
+    :on,
+    :owner,
+    :person,
+    :phase,
+    :relates,
+    :relates_to,
+    :release,
+    :story,
+    :tag,
+    :tagged,
+    :tagged_with,
+    :task,
+    :todo,
+    :type,
+    :user,
+    :work
+  ])
 end

@@ -265,12 +265,6 @@ defmodule Choreo.Lab.DSL.Requirement do
     {edge_declaration_steps(nodes, edge), env}
   end
 
-  defp edge_declaration_steps(nodes, edge) do
-    nodes
-    |> Enum.reduce([{:edge, edge}], fn node, steps -> [{:node, node} | steps] end)
-    |> Enum.reverse()
-  end
-
   defp edge_from_piped_ast(ast, env) do
     {base, modifiers} = unwrap_pipe(ast, [])
     opts = modifiers |> Enum.reduce([], &modifier_opt/2) |> normalize_edge_opts()
@@ -447,16 +441,6 @@ defmodule Choreo.Lab.DSL.Requirement do
   defp human_id_from(node_id, _text) when is_binary(node_id), do: node_id
   defp human_id_from(_node_id, text), do: text
 
-  defp maybe_put_label(opts, nil), do: opts
-
-  defp maybe_put_label(opts, label) when is_binary(label),
-    do: Keyword.put_new(opts, :label, label)
-
-  defp maybe_put_label(opts, label) when is_atom(label),
-    do: Keyword.put_new(opts, :label, to_string(label))
-
-  defp maybe_put_label(opts, _other), do: opts
-
   defp id_from_label(id) when is_atom(id), do: id
   defp id_from_label(id) when is_binary(id), do: slug_atom(id)
 
@@ -469,11 +453,6 @@ defmodule Choreo.Lab.DSL.Requirement do
     opts
     |> normalize_label_alias(:with)
     |> normalize_edge_aliases()
-  end
-
-  defp normalize_label_alias(opts, key) do
-    {value, opts} = Keyword.pop(opts, key)
-    if value == nil, do: opts, else: Keyword.put_new(opts, :label, value)
   end
 
   defp normalize_edge_aliases(opts) do
@@ -523,40 +502,36 @@ defmodule Choreo.Lab.DSL.Requirement do
   end
 
   # Autocomplete helper stubs
-  for verb <- [
-        :actor,
-        :component,
-        :constraint,
-        :contains,
-        :depends,
-        :derives,
-        :design_constraint,
-        :docref,
-        :edge,
-        :functional,
-        :interface_requirement,
-        :label,
-        :module,
-        :on,
-        :owner,
-        :performance,
-        :physical,
-        :refines,
-        :relates,
-        :req,
-        :satisfies,
-        :service,
-        :stakeholder,
-        :system,
-        :team,
-        :test_case,
-        :traces,
-        :type,
-        :verification,
-        :verifies
-      ] do
-    def unquote(verb)(_arg1 \\ nil, _arg2 \\ nil, _opts \\ []) do
-      raise "DSL constructor `#{unquote(verb)}` must be called inside a DSL block"
-    end
-  end
+  def_dsl_stubs([
+    :actor,
+    :component,
+    :constraint,
+    :contains,
+    :depends,
+    :derives,
+    :design_constraint,
+    :docref,
+    :edge,
+    :functional,
+    :interface_requirement,
+    :label,
+    :module,
+    :on,
+    :owner,
+    :performance,
+    :physical,
+    :refines,
+    :relates,
+    :req,
+    :satisfies,
+    :service,
+    :stakeholder,
+    :system,
+    :team,
+    :test_case,
+    :traces,
+    :type,
+    :verification,
+    :verifies
+  ])
 end
