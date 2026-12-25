@@ -3,8 +3,8 @@ defmodule Choreo.MCP do
   A lightweight MCP (Model Context Protocol) server implementation.
   Exposes system design capabilities to LLM clients via stdio transport.
 
-  Stdio JSON-RPC decoding uses `Jason` when available. Choreo itself does not
-  require Jason for ordinary diagram building or rendering.
+  Stdio JSON-RPC uses `Jason` when available and falls back to Elixir's built-in
+  `JSON` module otherwise, so Choreo requires no JSON dependency.
   """
 
   require Logger
@@ -239,29 +239,33 @@ defmodule Choreo.MCP do
          "choreo_initialize_design_notebook",
          %{"path" => path, "system_name" => system_name} = args
        ) do
-    template = Map.get(args, "template", "minimal")
-    content = get_template(system_name, template)
+    with :ok <- validate_notebook_path(path) do
+      template = Map.get(args, "template", "minimal")
+      content = get_template(system_name, template)
 
-    case File.mkdir_p(Path.dirname(path)) do
-      :ok ->
-        case File.write(path, content) do
-          :ok -> {:ok, "Successfully initialized system design Livebook at #{path}"}
-          {:error, reason} -> {:error, "Failed to write Livebook: #{inspect(reason)}"}
-        end
+      case File.mkdir_p(Path.dirname(path)) do
+        :ok ->
+          case File.write(path, content) do
+            :ok -> {:ok, "Successfully initialized system design Livebook at #{path}"}
+            {:error, reason} -> {:error, "Failed to write Livebook: #{inspect(reason)}"}
+          end
 
-      {:error, reason} ->
-        {:error, "Failed to create directory: #{inspect(reason)}"}
+        {:error, reason} ->
+          {:error, "Failed to create directory: #{inspect(reason)}"}
+      end
     end
   end
 
   defp call_tool("choreo_read_design_notebook", %{"path" => path}) do
-    case File.read(path) do
-      {:ok, content} ->
-        sections = Livebook.parse_sections(content)
-        {:ok, Choreo.JSON.encode!(sections, pretty: true)}
+    with :ok <- validate_notebook_path(path) do
+      case File.read(path) do
+        {:ok, content} ->
+          sections = Livebook.parse_sections(content)
+          {:ok, Choreo.JSON.encode!(sections, pretty: true)}
 
-      {:error, reason} ->
-        {:error, "Failed to read Livebook: #{inspect(reason)}"}
+        {:error, reason} ->
+          {:error, "Failed to read Livebook: #{inspect(reason)}"}
+      end
     end
   end
 
@@ -270,45 +274,80 @@ defmodule Choreo.MCP do
          "section_name" => section_name,
          "content" => new_content
        }) do
-    case File.read(path) do
-      {:ok, current_content} ->
-        case replace_section_content(current_content, section_name, new_content) do
-          {:ok, updated_content} ->
-            case File.write(path, updated_content) do
-              :ok -> {:ok, "Successfully updated section '#{section_name}' in #{path}"}
-              {:error, reason} -> {:error, "Failed to save updates: #{inspect(reason)}"}
-            end
+    with :ok <- validate_notebook_path(path) do
+      case File.read(path) do
+        {:ok, current_content} ->
+          case replace_section_content(current_content, section_name, new_content) do
+            {:ok, updated_content} ->
+              case File.write(path, updated_content) do
+                :ok -> {:ok, "Successfully updated section '#{section_name}' in #{path}"}
+                {:error, reason} -> {:error, "Failed to save updates: #{inspect(reason)}"}
+              end
 
-          {:error, reason} ->
-            {:error, reason}
-        end
+            {:error, reason} ->
+              {:error, reason}
+          end
 
-      {:error, reason} ->
-        {:error, "Failed to read Livebook: #{inspect(reason)}"}
+        {:error, reason} ->
+          {:error, "Failed to read Livebook: #{inspect(reason)}"}
+      end
     end
   end
 
   defp call_tool("choreo_verify_design", %{"path" => path}) do
-    case File.read(path) do
-      {:ok, content} ->
-        blocks = Livebook.extract_elixir_blocks(content)
+    with :ok <- validate_notebook_path(path) do
+      case File.read(path) do
+        {:ok, content} ->
+          blocks = Livebook.extract_elixir_blocks(content)
 
-        case Livebook.evaluate_blocks(blocks) do
-          :ok ->
-            {:ok,
-             "All Elixir blocks evaluated successfully! Verified #{length(blocks)} code blocks."}
+          case Livebook.evaluate_blocks(blocks) do
+            :ok ->
+              {:ok,
+               "All Elixir blocks evaluated successfully! Verified #{length(blocks)} code blocks."}
 
-          {:error, exception, stacktrace} ->
-            {:error, "Evaluation failed:\n#{Exception.format(:error, exception, stacktrace)}"}
-        end
+            {:error, exception, stacktrace} ->
+              {:error, "Evaluation failed:\n#{Exception.format(:error, exception, stacktrace)}"}
+          end
 
-      {:error, reason} ->
-        {:error, "Failed to read Livebook: #{inspect(reason)}"}
+        {:error, reason} ->
+          {:error, "Failed to read Livebook: #{inspect(reason)}"}
+      end
     end
   end
 
   defp call_tool(name, _) do
     {:error, "Tool '#{name}' is not implemented"}
+  end
+
+  defp validate_notebook_path(path) when is_binary(path) do
+    if String.ends_with?(path, ".livemd") do
+      validate_root_containment(path)
+    else
+      {:error, "Notebook path must end with .livemd"}
+    end
+  end
+
+  defp validate_notebook_path(_path), do: {:error, "Notebook path must be a string"}
+
+  defp validate_root_containment(path) do
+    case System.get_env("CHOREO_MCP_ROOT") do
+      nil ->
+        :ok
+
+      "" ->
+        :ok
+
+      root ->
+        expanded_root = Path.expand(root)
+        expanded_path = Path.expand(path)
+
+        if expanded_path == expanded_root or
+             String.starts_with?(expanded_path, expanded_root <> "/") do
+          :ok
+        else
+          {:error, "Notebook path must be inside CHOREO_MCP_ROOT (#{expanded_root})"}
+        end
+    end
   end
 
   # Helper to construct design notebook template
@@ -449,62 +488,70 @@ defmodule Choreo.MCP do
     """
   end
 
-  # Helper to find and replace section body content using exact header matching.
+  # Helper to find and replace section body content using exact header matching
+  # while ignoring `#` comments inside fenced code blocks.
   defp replace_section_content(current_content, section_name, new_content) do
     lines = String.split(current_content, "\n")
     target = String.downcase(String.trim(section_name))
 
     result =
-      Enum.reduce_while(lines, {:finding, []}, fn line, {state, acc} ->
-        is_header = String.starts_with?(line, "#")
+      Enum.reduce(lines, {:finding, nil, []}, fn line, {state, fence_ticks, acc} ->
+        {new_fence, is_header} = classify_markdown_line(line, fence_ticks)
 
         case {state, is_header} do
           {:finding, true} ->
-            normalized_header = line |> String.downcase() |> String.trim()
-
-            # Match the requested section name against the full header text,
-            # not a substring, so "Requirements" does not match
-            # "Non-Functional Requirements".
-            header_without_prefix =
-              normalized_header
-              |> String.trim_leading("#")
-              |> String.trim()
-              |> String.replace(~r/^\d+\.\s*/, "")
-
-            if header_without_prefix == target do
-              {:cont, {:skipping, [line | acc]}}
+            if matching_header?(line, target) do
+              {:skipping, new_fence, [line | acc]}
             else
-              {:cont, {:finding, [line | acc]}}
+              {:finding, new_fence, [line | acc]}
             end
 
           {:finding, false} ->
-            {:cont, {:finding, [line | acc]}}
+            {:finding, new_fence, [line | acc]}
 
           {:skipping, true} ->
-            # We reached the next section header. Stop skipping, insert new content, and read the rest.
-            acc = [line, new_content | acc]
-            {:cont, {:done, acc}}
+            {:done, new_fence, [line, new_content | acc]}
 
           {:skipping, false} ->
-            # Keep skipping lines in the targeted section
-            {:cont, {:skipping, acc}}
+            {:skipping, new_fence, acc}
 
           {:done, _} ->
-            {:cont, {:done, [line | acc]}}
+            {:done, new_fence, [line | acc]}
         end
       end)
 
     case result do
-      {:done, acc} ->
+      {:done, _fence, acc} ->
         {:ok, acc |> Enum.reverse() |> Enum.join("\n")}
 
-      {:skipping, acc} ->
+      {:skipping, _fence, acc} ->
         # The targeted section was the last section of the file
         {:ok, [new_content | acc] |> Enum.reverse() |> Enum.join("\n")}
 
-      {:finding, _} ->
+      {:finding, _fence, _} ->
         {:error, "Section '#{section_name}' not found in the notebook"}
     end
+  end
+
+  defp classify_markdown_line(line, nil) do
+    case Regex.run(~r/^(`{3,})(?:\w+)?\s*$/, line) do
+      [_, ticks] -> {ticks, false}
+      _ -> {nil, String.starts_with?(line, "#")}
+    end
+  end
+
+  defp classify_markdown_line(line, ticks) do
+    if String.trim(line) == ticks, do: {nil, false}, else: {ticks, false}
+  end
+
+  defp matching_header?(line, target) do
+    line
+    |> String.downcase()
+    |> String.trim()
+    |> String.trim_leading("#")
+    |> String.trim()
+    |> String.replace(~r/^\d+\.\s*/, "")
+    |> Kernel.==(target)
   end
 
   defp server_version do

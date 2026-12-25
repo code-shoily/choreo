@@ -270,6 +270,66 @@ defmodule Choreo.MCPTest do
     assert content =~ "Keep me."
   end
 
+  test "update ignores elixir comments inside fenced code blocks", %{tmp_dir: tmp_dir} do
+    notebook_path = Path.join(tmp_dir, "fenced_update.livemd")
+
+    File.write!(notebook_path, """
+    # Test
+
+    ## 1. C4 Context
+
+    ```elixir
+    # Old comment that must not terminate section replacement
+    old_var = 1
+    ```
+
+    ## 2. Tradeoffs
+
+    Keep tradeoffs.
+    """)
+
+    req = %{
+      "jsonrpc" => "2.0",
+      "id" => 111,
+      "method" => "tools/call",
+      "params" => %{
+        "name" => "choreo_update_design_section",
+        "arguments" => %{
+          "path" => notebook_path,
+          "section_name" => "C4 Context",
+          "content" => "\n```elixir\nnew_var = 2\n```\n"
+        }
+      }
+    }
+
+    resp = send_request(req)
+    assert resp["result"]["isError"] == false
+
+    content = File.read!(notebook_path)
+    assert content =~ "new_var = 2"
+    assert content =~ "Keep tradeoffs."
+    refute content =~ "old_var = 1"
+    refute content =~ "Old comment that must not terminate"
+  end
+
+  test "tools reject non-livemd paths", %{tmp_dir: tmp_dir} do
+    bad_path = Path.join(tmp_dir, "not_a_notebook.txt")
+
+    req = %{
+      "jsonrpc" => "2.0",
+      "id" => 112,
+      "method" => "tools/call",
+      "params" => %{
+        "name" => "choreo_read_design_notebook",
+        "arguments" => %{"path" => bad_path}
+      }
+    }
+
+    resp = send_request(req)
+    assert resp["result"]["isError"] == true
+    assert hd(resp["result"]["content"])["text"] =~ ".livemd"
+  end
+
   test "handle_request rejects invalid jsonrpc requests" do
     req = %{"id" => 99, "method" => "tools/list"}
     resp = send_request(req)
