@@ -10,7 +10,7 @@ defmodule Choreo.MixProject do
       version: @version,
       elixir: "~> 1.19",
       start_permanent: Mix.env() == :prod,
-      consolidate_protocols: false,
+      consolidate_protocols: Mix.env() == :prod,
       elixirc_paths: elixirc_paths(Mix.env()),
       deps: deps(),
       dialyzer: [plt_add_apps: [:mix], flags: [:no_opaque]],
@@ -100,7 +100,9 @@ defmodule Choreo.MixProject do
           Choreo.Viewable,
           Choreo.Mermaid,
           Choreo.Domain,
-          Choreo.Sequence
+          Choreo.Sequence,
+          Choreo.Sequence.Render.DOT,
+          Choreo.Sequence.Render.Mermaid
         ],
         "System Architecture": [
           Choreo.C4,
@@ -164,6 +166,15 @@ defmodule Choreo.MixProject do
           Choreo.UML.Render.DOT,
           Choreo.UML.Render.Mermaid
         ],
+        "Requirements Engineering": [
+          Choreo.Requirement,
+          Choreo.Requirement.Render.DOT,
+          Choreo.Requirement.Render.Mermaid
+        ],
+        "Tooling & Livebook": [
+          Choreo.Livebook,
+          Choreo.MCP
+        ],
         Lab: [
           Choreo.Lab.Compose,
           Choreo.Lab.View,
@@ -200,7 +211,8 @@ defmodule Choreo.MixProject do
           Choreo.UML.Analysis,
           Choreo.Infrastructure.Analysis,
           Choreo.Domain.Analysis,
-          Choreo.Sequence.Analysis
+          Choreo.Sequence.Analysis,
+          Choreo.Requirement.Analysis
         ]
       ],
       groups_for_extras: [
@@ -211,6 +223,7 @@ defmodule Choreo.MixProject do
           "guides/data_and_structure.md",
           "guides/livebooks.md",
           "guides/lab_dsl.md",
+          "guides/lab_cheatsheet.md",
           "guides/ALGORITHMS.md"
         ],
         Resources: [
