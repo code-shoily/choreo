@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-12-25
+
 ### Added
 
 - Optional local Mermaid CLI validation (`mix test --include mermaid_cli` and `mix choreo.test_livebooks --validate-mermaid`) via `mmdc`.
@@ -22,6 +24,7 @@
 
 - `mix.exs`: Enable `:prod` protocol consolidation and add missing modules and guides to ExDoc groups.
 - Deduplicated internal domain boilerplate (viewable rebuilders, themes, schemas, flowchart helpers, and DSL compiler utilities).
+- Website & ExDoc: Upgraded Mermaid CDN to v11, consolidated Graph Operations into tabs, and refreshed examples.
 
 ## [0.14.1] - 2026-09-12
 
