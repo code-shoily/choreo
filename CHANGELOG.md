@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `Choreo.JSON`: Use Elixir's built-in `JSON` module as a zero-dependency fallback when `Jason` is not loaded.
+- `Choreo.MCP`: Make `choreo_update_design_section` fence-aware so `#` comments inside code blocks do not corrupt section replacements, and enforce `.livemd` path validation (with optional `CHOREO_MCP_ROOT` scoping).
+- `Choreo.Analysis`: Preserve `edge_meta` for retained edges in `reduce_transitive/1`, and support `:spof` and `:k_core` measures directly in `centrality/2`.
+- `Choreo.View`: Avoid re-enqueueing visited nodes during multigraph ego-graph BFS and remove dead dispatch code in `graph_successor_ids/2`.
+- `Choreo.Lab.Siren`: Render Mermaid error messages via `textContent` instead of `innerHTML`.
+- `Choreo.Livebook`: Use AST rewriting in `evaluate_blocks/1` for `Mix.install/1` stripping and `Siren`/`Sketch` substitution so nested parentheses and string literals are handled safely.
+
+### Changed
+
+- `mix.exs`: Enable protocol consolidation in `:prod` and add missing modules/guides (`Choreo.Requirement`, `Choreo.Sequence.Render.*`, `Choreo.MCP`, `Choreo.Livebook`, `guides/lab_cheatsheet.md`) to ExDoc groups.
+
 ## [0.14.1] - 2026-09-12
 
 ### Added
