@@ -110,44 +110,14 @@ defmodule Choreo.Workflow do
     ]
   ]
 
-  @node_schema [
-    label: [
-      type: :string,
-      required: false
-    ],
-    description: [
-      type: :string,
-      required: false
-    ],
-    swimlane: [
-      type: {:or, [:string, :atom]},
-      required: false
-    ],
-    shape: [
-      type: :atom,
-      required: false
-    ],
-    fillcolor: [
-      type: :string,
-      required: false
-    ],
-    fontcolor: [
-      type: :string,
-      required: false
-    ],
-    style: [
-      type: :string,
-      required: false
-    ],
-    penwidth: [
-      type: {:or, [:integer, :float]},
-      required: false
-    ],
-    image: [
-      type: :string,
-      required: false
-    ]
-  ]
+  @node_schema Choreo.Schema.node_opts(
+                 extra: [
+                   swimlane: [
+                     type: {:or, [:string, :atom]},
+                     required: false
+                   ]
+                 ]
+               )
 
   @add_start_schema @node_schema
   @add_end_schema @node_schema

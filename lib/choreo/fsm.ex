@@ -87,36 +87,7 @@ defmodule Choreo.FSM do
     ]
   ]
 
-  @node_schema [
-    label: [
-      type: :string,
-      required: false
-    ],
-    shape: [
-      type: :atom,
-      required: false
-    ],
-    fillcolor: [
-      type: :string,
-      required: false
-    ],
-    fontcolor: [
-      type: :string,
-      required: false
-    ],
-    style: [
-      type: :string,
-      required: false
-    ],
-    penwidth: [
-      type: {:or, [:integer, :float]},
-      required: false
-    ],
-    image: [
-      type: :string,
-      required: false
-    ]
-  ]
+  @node_schema Choreo.Schema.node_opts(description: false)
 
   @add_state_schema [
                       type: [

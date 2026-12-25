@@ -72,53 +72,7 @@ defmodule Choreo do
     ]
   ]
 
-  @node_schema [
-    label: [
-      type: :string,
-      required: false,
-      doc: "Display label (defaults to the node id)."
-    ],
-    description: [
-      type: :string,
-      required: false,
-      doc: "Tooltip / annotation text."
-    ],
-    cluster: [
-      type: :string,
-      required: false,
-      doc: "Cluster name for visual grouping."
-    ],
-    shape: [
-      type: :atom,
-      required: false,
-      doc: "Shape override (e.g. `:box`, `:cylinder`)."
-    ],
-    fillcolor: [
-      type: :string,
-      required: false,
-      doc: "Background color override."
-    ],
-    fontcolor: [
-      type: :string,
-      required: false,
-      doc: "Font color override."
-    ],
-    style: [
-      type: :string,
-      required: false,
-      doc: "Style override (e.g. `\"filled\"`)."
-    ],
-    penwidth: [
-      type: {:or, [:integer, :float]},
-      required: false,
-      doc: "Border thickness override."
-    ],
-    image: [
-      type: :string,
-      required: false,
-      doc: "Image/icon path or URL override."
-    ]
-  ]
+  @node_schema Choreo.Schema.node_opts(cluster: true)
 
   @add_typed_node_schema [
                            kind: [

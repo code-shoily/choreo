@@ -66,53 +66,7 @@ defmodule Choreo.Infrastructure do
 
   defstruct graph: nil, edge_meta: %{}, clusters: %{}
 
-  @node_schema [
-    label: [
-      type: :string,
-      required: false,
-      doc: "Display label for the node."
-    ],
-    description: [
-      type: :string,
-      required: false,
-      doc: "Tooltip / details description."
-    ],
-    cluster: [
-      type: :string,
-      required: false,
-      doc: "VPC or Subnet cluster name where the node belongs."
-    ],
-    shape: [
-      type: :atom,
-      required: false,
-      doc: "Shape override."
-    ],
-    fillcolor: [
-      type: :string,
-      required: false,
-      doc: "Fillcolor override."
-    ],
-    fontcolor: [
-      type: :string,
-      required: false,
-      doc: "Fontcolor override."
-    ],
-    style: [
-      type: :string,
-      required: false,
-      doc: "Style override."
-    ],
-    penwidth: [
-      type: {:or, [:integer, :float]},
-      required: false,
-      doc: "Border thickness override."
-    ],
-    image: [
-      type: :string,
-      required: false,
-      doc: "Image URL or path override."
-    ]
-  ]
+  @node_schema Choreo.Schema.node_opts(cluster: true)
 
   @cluster_schema [
     parent: [

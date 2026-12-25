@@ -45,78 +45,37 @@ defmodule Choreo.Domain do
             highlighted_nodes: [],
             highlighted_edges: []
 
-  @node_schema [
-    label: [
-      type: :string,
-      required: false,
-      doc: "Display label for the node."
-    ],
-    description: [
-      type: :string,
-      required: false,
-      doc: "Tooltip / details description."
-    ],
-    cluster: [
-      type: :string,
-      required: false,
-      doc: "Bounded Context boundary where this node belongs."
-    ],
-    fields: [
-      type: :any,
-      required: false,
-      doc: "List of fields for algebraic types or aggregates. Format: `[{name, type}]`."
-    ],
-    shape: [
-      type: :atom,
-      required: false,
-      doc: "Shape override."
-    ],
-    fillcolor: [
-      type: :string,
-      required: false,
-      doc: "Fillcolor override."
-    ],
-    fontcolor: [
-      type: :string,
-      required: false,
-      doc: "Fontcolor override."
-    ],
-    style: [
-      type: :string,
-      required: false,
-      doc: "Style override."
-    ],
-    penwidth: [
-      type: {:or, [:integer, :float]},
-      required: false,
-      doc: "Border thickness override."
-    ],
-    image: [
-      type: :string,
-      required: false,
-      doc: "Image URL override."
-    ],
-    icon: [
-      type: :atom,
-      required: false,
-      doc: "Standard icon key."
-    ],
-    subdomain: [
-      type: {:in, [:core, :supporting, :generic]},
-      required: false,
-      doc: "Strategic DDD subdomain classification."
-    ],
-    owner: [
-      type: :string,
-      required: false,
-      doc: "Owning team or group for the domain element."
-    ],
-    invariants: [
-      type: {:list, :string},
-      required: false,
-      doc: "Business invariants protected by an aggregate or workflow."
-    ]
-  ]
+  @node_schema Choreo.Schema.node_opts(
+                 cluster: true,
+                 extra: [
+                   fields: [
+                     type: :any,
+                     required: false,
+                     doc:
+                       "List of fields for algebraic types or aggregates. Format: `[{name, type}]`."
+                   ],
+                   icon: [
+                     type: :atom,
+                     required: false,
+                     doc: "Standard icon key."
+                   ],
+                   subdomain: [
+                     type: {:in, [:core, :supporting, :generic]},
+                     required: false,
+                     doc: "Strategic DDD subdomain classification."
+                   ],
+                   owner: [
+                     type: :string,
+                     required: false,
+                     doc: "Owning team or group for the domain element."
+                   ],
+                   invariants: [
+                     type: {:list, :string},
+                     required: false,
+                     doc: "Business invariants protected by an aggregate or workflow."
+                   ]
+                 ]
+               )
 
   @cluster_schema [
     parent: [

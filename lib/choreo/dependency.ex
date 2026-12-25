@@ -89,44 +89,7 @@ defmodule Choreo.Dependency do
 
   defstruct graph: nil, edge_meta: %{}, clusters: %{}, strict: false
 
-  @node_schema [
-    label: [
-      type: :string,
-      required: false
-    ],
-    description: [
-      type: :string,
-      required: false
-    ],
-    cluster: [
-      type: :string,
-      required: false
-    ],
-    shape: [
-      type: :atom,
-      required: false
-    ],
-    fillcolor: [
-      type: :string,
-      required: false
-    ],
-    fontcolor: [
-      type: :string,
-      required: false
-    ],
-    style: [
-      type: :string,
-      required: false
-    ],
-    penwidth: [
-      type: {:or, [:integer, :float]},
-      required: false
-    ],
-    image: [
-      type: :string,
-      required: false
-    ]
-  ]
+  @node_schema Choreo.Schema.node_opts(cluster: true)
 
   @add_application_schema @node_schema
   @add_library_schema @node_schema

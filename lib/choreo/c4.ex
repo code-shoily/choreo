@@ -85,53 +85,15 @@ defmodule Choreo.C4 do
 
   defstruct graph: nil, edge_meta: %{}, clusters: %{}, scope: nil, strict: false
 
-  @node_schema [
-    label: [
-      type: :string,
-      required: false,
-      doc: "Display label for the node."
-    ],
-    description: [
-      type: :string,
-      required: false,
-      doc: "Longer description shown as tooltip."
-    ],
-    technology: [
-      type: :string,
-      required: false,
-      doc: "Technology stack (e.g. 'Elixir, Phoenix')."
-    ],
-    shape: [
-      type: :atom,
-      required: false,
-      doc: "Shape override for DOT output."
-    ],
-    fillcolor: [
-      type: :string,
-      required: false,
-      doc: "Background color override."
-    ],
-    fontcolor: [
-      type: :string,
-      required: false,
-      doc: "Font color override."
-    ],
-    style: [
-      type: :string,
-      required: false,
-      doc: "Style override."
-    ],
-    penwidth: [
-      type: {:or, [:integer, :float]},
-      required: false,
-      doc: "Border thickness override."
-    ],
-    image: [
-      type: :string,
-      required: false,
-      doc: "Image/icon path or URL override."
-    ]
-  ]
+  @node_schema Choreo.Schema.node_opts(
+                 extra: [
+                   technology: [
+                     type: :string,
+                     required: false,
+                     doc: "Technology stack label (e.g. `\"Elixir / Phoenix\"`)."
+                   ]
+                 ]
+               )
 
   @add_person_schema @node_schema
 
