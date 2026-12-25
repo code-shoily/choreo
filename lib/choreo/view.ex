@@ -385,22 +385,8 @@ defmodule Choreo.View do
   end
 
   defp graph_successor_ids(graph, id) do
-    if is_struct(graph, Yog.Multi.Graph) do
-      case Map.get(graph.out_edge_ids, id) do
-        nil ->
-          []
-
-        edge_ids ->
-          Enum.map(edge_ids, fn eid ->
-            {_, dest, _} = Map.get(graph.edges, eid)
-            dest
-          end)
-          |> Enum.uniq()
-      end
-    else
-      # credo:disable-for-next-line
-      apply(Yog, :successor_ids, [graph, id])
-    end
+    # credo:disable-for-next-line
+    apply(Yog, :successor_ids, [graph, id])
   end
 
   defp graph_predecessor_ids(graph, id) do
@@ -584,8 +570,9 @@ defmodule Choreo.View do
             |> Enum.uniq()
         end
 
-      new_visited = MapSet.union(visited, MapSet.new(neighbors))
-      new_queue = rest ++ Enum.map(neighbors, &{&1, dist + 1})
+      unvisited = Enum.reject(neighbors, &MapSet.member?(visited, &1))
+      new_visited = MapSet.union(visited, MapSet.new(unvisited))
+      new_queue = rest ++ Enum.map(unvisited, &{&1, dist + 1})
       do_multi_ego_bfs(graph, new_queue, radius, mode, new_visited)
     end
   end

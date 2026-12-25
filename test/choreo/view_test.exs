@@ -77,6 +77,22 @@ defmodule Choreo.ViewTest do
       focused = View.focus(map, :b, radius: 0)
       assert MindMap.root(focused) == :b
     end
+
+    test "handles cyclic multigraphs cleanly without revisiting nodes" do
+      system =
+        Choreo.new()
+        |> Choreo.add_service(:a)
+        |> Choreo.add_service(:b)
+        |> Choreo.add_service(:c)
+        |> Choreo.add_service(:d)
+        |> Choreo.connect(:a, :b)
+        |> Choreo.connect(:b, :a)
+        |> Choreo.connect(:b, :c)
+        |> Choreo.connect(:c, :d)
+
+      focused = View.focus(system, :a, radius: 2)
+      assert Enum.sort(Map.keys(Choreo.nodes(focused))) == [:a, :b, :c]
+    end
   end
 
   describe "focus_between/4" do
