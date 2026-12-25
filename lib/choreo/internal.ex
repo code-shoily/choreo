@@ -419,50 +419,41 @@ defmodule Choreo.Internal do
   """
   @spec dfs_cycles(Yog.Multi.Graph.t()) :: [[Yog.node_id()]]
   def dfs_cycles(%Yog.Multi.Graph{} = graph) do
-    nodes = Map.keys(graph.nodes)
+    nodes = graph.nodes |> Map.keys() |> Enum.sort()
 
-    {cycles, _visited} =
-      Enum.reduce(nodes, {[], MapSet.new()}, fn node, {cycles_acc, visited} ->
-        {c, v} = do_dfs_cycles(graph, node, visited, [], MapSet.new(), [])
-        {cycles_acc ++ c, v}
-      end)
-
-    cycles
-    |> Enum.map(&normalize_cycle/1)
+    nodes
+    |> Enum.flat_map(fn start ->
+      find_cycles_from(graph, start, start, [start], MapSet.new([start]), [])
+    end)
     |> Enum.uniq()
   end
 
-  defp do_dfs_cycles(graph, node, visited, path_list, path_set, cycles) do
-    cond do
-      MapSet.member?(path_set, node) ->
-        cycle = [node | Enum.take_while(path_list, &(&1 != node)) |> Enum.reverse()]
-        {[cycle | cycles], visited}
+  defp find_cycles_from(graph, start, current, path_rev, path_set, acc) do
+    successors =
+      graph
+      |> Yog.Multi.successors(current)
+      |> Enum.map(fn {dest, _eid, _w} -> dest end)
+      |> Enum.uniq()
 
-      MapSet.member?(visited, node) ->
-        {cycles, visited}
+    Enum.reduce(successors, acc, fn succ, cycles_acc ->
+      cond do
+        succ == start ->
+          [Enum.reverse(path_rev) | cycles_acc]
 
-      true ->
-        path_set = MapSet.put(path_set, node)
-        path_list = [node | path_list]
+        succ > start and not MapSet.member?(path_set, succ) ->
+          find_cycles_from(
+            graph,
+            start,
+            succ,
+            [succ | path_rev],
+            MapSet.put(path_set, succ),
+            cycles_acc
+          )
 
-        successors =
-          Yog.Multi.successors(graph, node)
-          |> Enum.map(fn {dest, _eid, _w} -> dest end)
-
-        {cycles, visited} =
-          Enum.reduce(successors, {cycles, visited}, fn succ, {c_acc, v_acc} ->
-            do_dfs_cycles(graph, succ, v_acc, path_list, path_set, c_acc)
-          end)
-
-        visited = MapSet.put(visited, node)
-        {cycles, visited}
-    end
-  end
-
-  defp normalize_cycle(cycle) do
-    min_element = Enum.min(cycle)
-    {left, right} = Enum.split_while(cycle, &(&1 != min_element))
-    right ++ left
+        true ->
+          cycles_acc
+      end
+    end)
   end
 
   @doc """

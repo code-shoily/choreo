@@ -108,4 +108,23 @@ defmodule Choreo.InternalTest do
       assert Internal.reconstruct_path(%{}, :missing) == [:missing]
     end
   end
+
+  describe "dfs_cycles/1" do
+    test "finds all overlapping elementary cycles in a multigraph" do
+      graph =
+        Yog.Multi.new(:directed)
+        |> Yog.Multi.add_node(:a, %{})
+        |> Yog.Multi.add_node(:b, %{})
+        |> Yog.Multi.add_node(:c, %{})
+        |> Yog.Multi.add_node(:d, %{})
+        |> then(fn g -> elem(Yog.Multi.add_edge(g, :a, :b, 1), 0) end)
+        |> then(fn g -> elem(Yog.Multi.add_edge(g, :b, :c, 1), 0) end)
+        |> then(fn g -> elem(Yog.Multi.add_edge(g, :c, :a, 1), 0) end)
+        |> then(fn g -> elem(Yog.Multi.add_edge(g, :b, :d, 1), 0) end)
+        |> then(fn g -> elem(Yog.Multi.add_edge(g, :d, :b, 1), 0) end)
+
+      cycles = Internal.dfs_cycles(graph) |> Enum.sort()
+      assert cycles == [[:a, :b, :c], [:b, :d]]
+    end
+  end
 end
