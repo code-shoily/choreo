@@ -42,7 +42,9 @@ defmodule Choreo.Render.Flowchart do
     direction = Keyword.get(opts, :direction, default_direction)
     subgraphs = Map.get(config, :subgraphs, [])
 
+    {hl_nodes, _hl_edges} = highlight_sets(opts)
     edge_label_fn = Map.fetch!(config, :edge_label)
+    node_attributes_fn = with_highlight_fontcolor(Map.fetch!(config, :node_attributes), hl_nodes)
 
     safe_edge_label_fn = fn eid, weight ->
       eid |> edge_label_fn.(weight) |> Choreo.Render.Mermaid.sanitize_edge_label()
@@ -54,7 +56,7 @@ defmodule Choreo.Render.Flowchart do
       |> Map.put(:node_label, Map.fetch!(config, :node_label))
       |> Map.put(:edge_label, safe_edge_label_fn)
       |> Map.put(:node_shape, Map.fetch!(config, :node_shape))
-      |> Map.put(:node_attributes, Map.fetch!(config, :node_attributes))
+      |> Map.put(:node_attributes, node_attributes_fn)
       |> Map.put(:edge_attributes, Map.fetch!(config, :edge_attributes))
       |> Map.put(:default_font_color, theme.node_fontcolor)
       |> maybe_put_link_stroke(theme, Map.get(config, :link_stroke, true))
@@ -63,7 +65,27 @@ defmodule Choreo.Render.Flowchart do
 
     graph
     |> Yog.Multi.Mermaid.to_mermaid(base)
+    |> normalize_output()
+  end
+
+  @doc false
+  def with_highlight_fontcolor(attr_fn, hl_nodes) do
+    fn id, data ->
+      attrs = attr_fn.(id, data)
+
+      if MapSet.member?(hl_nodes, id) do
+        [{:Color, "#1e293b"} | attrs]
+      else
+        attrs
+      end
+    end
+  end
+
+  @doc false
+  def normalize_output(mermaid) do
+    mermaid
     |> String.replace("stroke_dasharray", "stroke-dasharray")
+    |> String.replace("Color:", "color:")
   end
 
   defp maybe_put_link_stroke(base, theme, true),

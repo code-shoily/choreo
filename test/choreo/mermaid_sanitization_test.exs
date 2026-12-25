@@ -100,6 +100,40 @@ defmodule Choreo.MermaidSanitizationTest do
       refute uml_mmd =~ "#quot;<b>User</b>#quot;"
     end
 
+    test "highlighted nodes use dark text color on yellow highlight fill across flowchart renderers" do
+      diagrams = [
+        C4.new() |> C4.add_person(:u) |> C4.to_mermaid(highlighted_nodes: [:u]),
+        Dataflow.new() |> Dataflow.add_source(:s) |> Dataflow.to_mermaid(highlighted_nodes: [:s]),
+        Workflow.new() |> Workflow.add_task(:t) |> Workflow.to_mermaid(highlighted_nodes: [:t]),
+        ThreatModel.new()
+        |> ThreatModel.add_process(:p)
+        |> ThreatModel.to_mermaid(highlighted_nodes: [:p]),
+        DecisionTree.new()
+        |> DecisionTree.set_root(:r)
+        |> DecisionTree.to_mermaid(highlighted_nodes: [:r]),
+        Dependency.new()
+        |> Dependency.add_module(:m)
+        |> Dependency.to_mermaid(highlighted_nodes: [:m]),
+        FSM.new()
+        |> FSM.add_state(:a)
+        |> FSM.to_mermaid(syntax: :flowchart, highlighted_nodes: [:a]),
+        MindMap.new()
+        |> MindMap.set_root(:r)
+        |> MindMap.to_mermaid(syntax: :flowchart, highlighted_nodes: [:r]),
+        UML.new()
+        |> UML.add_class(:c)
+        |> UML.to_mermaid(syntax: :flowchart, highlighted_nodes: [:c]),
+        Planner.new()
+        |> Planner.add_task(:t, title: "T")
+        |> Planner.to_mermaid(syntax: :flowchart, highlighted_nodes: [:t])
+      ]
+
+      for mmd <- diagrams do
+        assert mmd =~ "color:#1e293b"
+        refute mmd =~ "Color:"
+      end
+    end
+
     test "C4, Dataflow, Workflow, ThreatModel, DecisionTree, Dependency, FSM, MindMap sanitize edge labels" do
       c4 =
         C4.new()

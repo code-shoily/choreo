@@ -98,14 +98,20 @@ defmodule Choreo.MindMap.Render.Mermaid do
             virtual_map |> edge_label(edge_id) |> Choreo.Render.Mermaid.sanitize_edge_label()
           end)
           |> Map.put(:node_shape, &node_shape_fn/2)
-          |> Map.put(:node_attributes, node_attributes_fn(theme, hl_nodes))
+          |> Map.put(
+            :node_attributes,
+            Choreo.Render.Flowchart.with_highlight_fontcolor(
+              node_attributes_fn(theme, hl_nodes),
+              hl_nodes
+            )
+          )
           |> Map.put(:edge_attributes, edge_attributes_fn(virtual_map, hl_edges))
           |> Map.put(:direction, direction)
           |> Map.put(:default_font_color, theme.node_fontcolor)
           |> Map.merge(Map.new(opts))
 
         Yog.Multi.Mermaid.to_mermaid(multi_graph, base)
-        |> String.replace("stroke_dasharray", "stroke-dasharray")
+        |> Choreo.Render.Flowchart.normalize_output()
     end
   end
 

@@ -16,7 +16,7 @@
 - `Choreo.Livebook`: Rewrite `Mix.install/1` and `Siren`/`Sketch` calls via AST in `evaluate_blocks/1`.
 - `Choreo.embed/4`: Iterate multigraph edges directly so edges without `edge_meta` are preserved.
 - Multigraph cycle detection: Find all overlapping elementary cycles via canonical-start DFS.
-- Mermaid renderers: Sanitize flowchart/native labels, subgraph IDs, and style descriptions, and fix quote escaping across all renderers (including `stateDiagram-v2`, `requirementDiagram`, C4, and UML).
+- Mermaid renderers: Sanitize flowchart/native labels, subgraph IDs, and style descriptions, fix quote escaping across all renderers, and use dark text (`#1e293b`) on yellow highlighted nodes.
 
 ### Changed
 

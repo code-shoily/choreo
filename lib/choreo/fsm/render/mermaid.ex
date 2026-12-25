@@ -73,7 +73,13 @@ defmodule Choreo.FSM.Render.Mermaid do
             Choreo.Render.Mermaid.sanitize_edge_label(weight)
           end)
           |> Map.put(:node_shape, :circle)
-          |> Map.put(:node_attributes, node_attributes_fn(theme, fsm, hl_nodes))
+          |> Map.put(
+            :node_attributes,
+            Choreo.Render.Flowchart.with_highlight_fontcolor(
+              node_attributes_fn(theme, fsm, hl_nodes),
+              hl_nodes
+            )
+          )
           |> Map.put(:edge_attributes, edge_attributes_fn(theme, hl_edges))
           |> Map.put(:direction, direction)
           |> Map.put(:default_font_color, theme.node_fontcolor)
@@ -81,6 +87,7 @@ defmodule Choreo.FSM.Render.Mermaid do
           |> Map.merge(Map.new(opts))
 
         Yog.Multi.Mermaid.to_mermaid(graph, base)
+        |> Choreo.Render.Flowchart.normalize_output()
     end
   end
 
