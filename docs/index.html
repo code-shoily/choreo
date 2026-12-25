@@ -33,7 +33,7 @@
         />
 
         <!-- Mermaid JS CDN -->
-        <script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
 
         <style>
             /* ─────────────────────────────────────────────────────────
@@ -236,7 +236,7 @@
 
             /* Blueprint title block — top-right corner annotation */
             .hero::after {
-                content: "CHOREO — SYSTEM MODELING LIBRARY\A REV. 0.14.1  ·  ELIXIR / BEAM";
+                content: "CHOREO — SYSTEM MODELING LIBRARY\A REV. 0.14  ·  ELIXIR / BEAM";
                 white-space: pre;
                 position: absolute;
                 top: 1.5rem;
@@ -293,7 +293,80 @@
                 justify-content: center;
                 flex-wrap: wrap;
                 gap: 0.75rem;
-                margin-bottom: 3.5rem;
+                margin-bottom: 1rem;
+            }
+
+            .hero-sublinks {
+                display: flex;
+                justify-content: center;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 0.65rem;
+                margin-bottom: 3rem;
+                font-size: 0.82rem;
+                font-family: var(--font-mono);
+                color: var(--text-3);
+            }
+
+            .hero-sublinks a {
+                color: var(--text-2);
+                text-decoration: none;
+                transition: color 0.15s;
+            }
+
+            .hero-sublinks a:hover {
+                color: var(--primary);
+            }
+
+            .ops-tabs {
+                display: flex;
+                justify-content: center;
+                flex-wrap: wrap;
+                gap: 0.5rem;
+                margin-bottom: 2rem;
+            }
+
+            .ops-tab-btn {
+                background: var(--surface);
+                border: 1px solid var(--border);
+                color: var(--text-2);
+                padding: 0.55rem 1.1rem;
+                border-radius: var(--radius);
+                font-family: var(--font-mono);
+                font-size: 0.82rem;
+                font-weight: 600;
+                cursor: pointer;
+                transition:
+                    background 0.15s,
+                    border-color 0.15s,
+                    color 0.15s;
+            }
+
+            .ops-tab-btn:hover {
+                border-color: var(--border-bright);
+                color: var(--text);
+            }
+
+            .ops-tab-btn.active {
+                background: var(--primary-lt);
+                border-color: var(--primary);
+                color: var(--primary);
+            }
+
+            .ops-panel {
+                display: none;
+            }
+
+            .ops-panel.active {
+                display: block;
+            }
+
+            .ops-panel-lead {
+                max-width: 720px;
+                margin: 0 auto 1.75rem;
+                text-align: center;
+                color: var(--text-2);
+                font-size: 0.96rem;
             }
 
             .btn-primary {
@@ -343,6 +416,7 @@
             }
 
             .hero-install-pill {
+                appearance: none;
                 display: inline-flex;
                 align-items: center;
                 gap: 0.75rem;
@@ -357,6 +431,13 @@
                 color: var(--text);
                 box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
                 user-select: none;
+            }
+
+            .hero-install-pill:focus-visible,
+            .ops-tab-btn:focus-visible,
+            .nav-toggle:focus-visible {
+                outline: 2px solid var(--primary);
+                outline-offset: 2px;
             }
 
             .hero-install-pill:hover {
@@ -522,11 +603,25 @@
             /* Diagram panels: white "paper" on the dark blueprint */
             .teaser-diagram {
                 background: var(--surface-paper);
-                padding: 1.5rem;
+                padding: 1rem 1.25rem;
                 display: flex;
                 align-items: center;
                 justify-content: center;
                 min-height: 280px;
+            }
+
+            .teaser-diagram .mermaid {
+                width: 100%;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+            }
+
+            .teaser-diagram svg {
+                width: 100%;
+                max-width: 100%;
+                height: auto;
+                max-height: 460px;
             }
 
             /* ── Section Layout ───────────────────────── */
@@ -743,6 +838,7 @@
             /* White "paper" panel for rendered diagrams */
             .showcase-diagram-block {
                 height: 460px;
+                padding: 1rem;
                 background: var(--surface-paper);
                 display: flex;
                 align-items: center;
@@ -767,7 +863,9 @@
 
             .showcase-diagram-block svg {
                 max-width: 100%;
-                max-height: 440px;
+                max-height: 100%;
+                width: auto;
+                height: auto;
             }
 
             @keyframes fadeIn {
@@ -1142,20 +1240,21 @@
                     <span class="logo-text">Choreo</span>
                 </div>
                 <button
+                    type="button"
                     class="nav-toggle"
-                    onclick="toggleNav()"
+                    onclick="toggleNav(this)"
                     aria-label="Toggle menu"
+                    aria-expanded="false"
+                    aria-controls="nav-links"
                 >
                     ☰
                 </button>
                 <div class="nav-links" id="nav-links">
                     <a href="#workflow" class="nav-link">Workflow</a>
-                    <a href="#choose" class="nav-link">Choose</a>
                     <a href="#showcase" class="nav-link">Showcase</a>
                     <a href="#labs" class="nav-link">Lab</a>
+                    <a href="#operations" class="nav-link">Operations</a>
                     <a href="#livebooks" class="nav-link">Livebooks</a>
-                    <a href="#analysis" class="nav-link">Analysis</a>
-                    <a href="#types" class="nav-link">DSLs</a>
                     <a href="https://hexdocs.pm/choreo" class="nav-link"
                         >HexDocs</a
                     >
@@ -1196,7 +1295,8 @@
                     analyzing, and rendering them with Mermaid, Graphviz, and Livebook.
                 </p>
                 <div class="hero-install-wrapper">
-                    <div
+                    <button
+                        type="button"
                         class="hero-install-pill"
                         onclick="copyHeroSnippet(this)"
                         title="Click to copy mix dependency snippet"
@@ -1211,6 +1311,7 @@
                                 fill="none"
                                 stroke="currentColor"
                                 stroke-width="2"
+                                aria-hidden="true"
                             >
                                 <rect
                                     x="9"
@@ -1226,70 +1327,108 @@
                             </svg>
                             <span class="pill-action-text">Copy</span>
                         </span>
-                    </div>
+                    </button>
                 </div>
                 <div class="hero-actions">
                     <a href="#showcase" class="btn-primary">Explore Diagrams</a>
                     <a
                         href="https://livebook.dev/run?url=https%3A%2F%2Fgithub.com%2Fcode-shoily%2Fchoreo%2Fblob%2Fmain%2Flivebooks%2Fguides%2Fc4_walkthrough.livemd"
                         target="_blank"
+                        rel="noopener noreferrer"
                         class="btn-secondary"
-                        style="display: inline-flex; align-items: center; gap: 0.45rem"
                         title="Run interactive C4 guide in Livebook"
                     >
-                        <img
-                            src="https://livebook.dev/badge/v1/blue.svg"
-                            alt="Run in Livebook"
-                            height="18"
-                        />
-                        Run in Livebook
+                        Run in Livebook &rarr;
                     </a>
+                </div>
+                <div class="hero-sublinks">
                     <a
                         href="https://hexdocs.pm/choreo/lab_cheatsheet.html"
                         target="_blank"
-                        class="btn-secondary"
+                        rel="noopener noreferrer"
+                        >DSL Cheatsheet</a
                     >
-                        DSL Cheatsheet
-                    </a>
-                    <a href="#workflow" class="btn-secondary">How It Works</a>
+                    <span>&middot;</span>
+                    <a href="#workflow">How It Works</a>
+                    <span>&middot;</span>
+                    <a href="#operations">Graph Operations</a>
+                    <span>&middot;</span>
+                    <a href="#types">All 15 DSLs</a>
                 </div>
 
                 <!-- Teaser Preview -->
                 <div class="teaser-wrapper">
                     <div class="teaser-header">
                         <div class="teaser-tag">
-                            Lab DSL sketch → graph model → rendered output
+                            Lab DSL sketch → SPOF analysis → highlighted diagram
                         </div>
-                        <div class="teaser-title">Choreo.Lab.DSL.C4</div>
+                        <div class="teaser-title">
+                            Choreo.Lab.DSL.Infrastructure + Choreo.Analysis
+                        </div>
                     </div>
                     <div class="teaser-content">
                         <div class="teaser-code">
-                            <pre class="language-elixir"><code class="language-elixir">alias Choreo.Lab.DSL.C4, as: C4DSL
-alias Choreo.Lab.View
+                            <pre class="language-elixir"><code class="language-elixir">require Choreo.Lab.DSL.Infrastructure, as: InfraDSL
+alias Choreo.{Analysis, Lab.View}
 
-architecture =
-  C4DSL.c4 do
-    customer = person("Customer")
-    api = container("API", technology: "Phoenix")
-    db = database("Tenant DB", technology: "Postgres")
+infra =
+  InfraDSL.infrastructure do
+    shopper = internet("Shopper")
 
-    customer ~> api |> uses("HTTPS")
-    api ~> db |> reads("SQL")
+    vpc "Checkout Platform" do
+      alb    = load_balancer("Edge ALB")
+      api    = service("Checkout API")
+      db     = database("Orders DB")
+      events = queue("Order Events")
+      worker = service("Fulfillment")
+    end
+
+    shopper ~&gt; alb    |&gt; on("HTTPS")
+    alb     ~&gt; api    |&gt; on("gRPC")
+    api     ~&gt; db     |&gt; on("SQL")
+    api     ~&gt; events |&gt; on("order.paid")
+    events  ~&gt; worker |&gt; on("Jobs")
   end
 
-View.tabs(architecture)</code></pre>
+# Highlight single points of failure automatically
+spofs = Analysis.cut_vertices(infra)
+View.tabs(infra, highlighted_nodes: spofs)</code></pre>
                         </div>
                         <div class="teaser-diagram">
                             <div class="mermaid">
-flowchart LR;
-customer["Customer"];
-api["API\nPhoenix"];
-db[("Tenant DB\nPostgres")];
-customer -- "HTTPS" --> api;
-api -- "SQL" --> db;
-style customer fill:#38bdf8,stroke:#0284c7,color:#0c1a2e;
-style api fill:#10b981,stroke:#059669,color:#fff;
-style db fill:#8b5cf6,stroke:#6d28d9,color:#fff;
+graph TD
+  classDef highlight fill:#ffeb3b,stroke:#f57c00,stroke-width:3px
+  classDef highlightEdge stroke:#f57c00,stroke-width:3px
+  classDef default color:white
+  n_3(["Order Events"]):::highlight
+  n_5[["Fulfillment"]]
+  n_4["Shopper"]
+  n_0{{"Edge ALB"}}:::highlight
+  n_1[["Checkout API"]]:::highlight
+  n_2[("Orders DB")]
+  style n_3 fill:#ffeb3b,stroke:#f57c00,stroke-width:3px,color:#1e293b
+  style n_5 fill:#10b981,stroke:#009b63,color:white
+  style n_4 fill:#64748b,stroke:#46566d,color:white
+  style n_0 fill:#ffeb3b,stroke:#f57c00,stroke-width:3px,color:#1e293b
+  style n_1 fill:#ffeb3b,stroke:#f57c00,stroke-width:3px,color:#1e293b
+  style n_2 fill:#3b82f6,stroke:#1d64d8,color:white
+  subgraph checkout_platform ["Checkout Platform"]
+    n_3
+    n_5
+    n_0
+    n_1
+    n_2
+  end
+  n_4 -->|HTTPS| n_0
+  n_0 -->|gRPC| n_1
+  n_1 -->|SQL| n_2
+  n_1 -->|order.paid| n_3
+  n_3 -->|Jobs| n_5
+  linkStyle 0 stroke-width:2px,stroke:#64748b
+  linkStyle 1 stroke-width:2px,stroke:#64748b
+  linkStyle 2 stroke-width:2px,stroke:#64748b
+  linkStyle 3 stroke-width:2px,stroke:#64748b
+  linkStyle 4 stroke-width:2px,stroke:#64748b
                             </div>
                         </div>
                     </div>
@@ -2368,24 +2507,78 @@ Requirement.Analysis.coverage(reqs)</code></pre>
             </div>
         </section>
 
-        <!-- Embed Feature Section -->
-        <section id="embed" class="section">
+        <!-- Graph Operations & Static Analysis (Tabbed) -->
+        <section id="operations" class="section">
             <div class="container">
                 <div class="section-header">
-                    <span class="section-label">Composition</span>
+                    <span class="section-label">Graph Operations</span>
                     <h2 class="section-title">
-                        Compose Diagrams with
-                        <code style="font-size: 1.5rem; color: var(--primary)"
-                            >embed/4</code
-                        >
+                        Compose, Trace, Filter, Zoom &amp; Analyze
                     </h2>
                     <p class="section-subtitle">
-                        Nest any Choreo diagram — Dataflow, Workflow, C4, ERD —
-                        as a labelled cluster inside a parent system. Nodes are
-                        prefixed to avoid ID collisions; edges carry their
-                        original metadata.
+                        Every Choreo diagram is a live graph — compose models
+                        across schemas, trace cross-diagram impact, filter or
+                        zoom semantically, and run static analysis without
+                        executing application code.
                     </p>
                 </div>
+
+                <div class="ops-tabs" role="tablist" aria-label="Graph operations">
+                    <button
+                        type="button"
+                        class="ops-tab-btn active"
+                        role="tab"
+                        aria-selected="true"
+                        onclick="switchOpsTab('embed', this)"
+                    >
+                        Embed (embed/4)
+                    </button>
+                    <button
+                        type="button"
+                        class="ops-tab-btn"
+                        role="tab"
+                        aria-selected="false"
+                        onclick="switchOpsTab('tracing', this)"
+                    >
+                        Cross-Diagram Tracing
+                    </button>
+                    <button
+                        type="button"
+                        class="ops-tab-btn"
+                        role="tab"
+                        aria-selected="false"
+                        onclick="switchOpsTab('filter', this)"
+                    >
+                        Predicate Filter
+                    </button>
+                    <button
+                        type="button"
+                        class="ops-tab-btn"
+                        role="tab"
+                        aria-selected="false"
+                        onclick="switchOpsTab('zoom', this)"
+                    >
+                        Semantic Zoom
+                    </button>
+                    <button
+                        type="button"
+                        class="ops-tab-btn"
+                        role="tab"
+                        aria-selected="false"
+                        onclick="switchOpsTab('analysis', this)"
+                    >
+                        Static Analysis Matrix
+                    </button>
+                </div>
+
+                <div id="ops-embed" class="ops-panel active" role="tabpanel">
+                    <p class="ops-panel-lead">
+                        Nest any Choreo diagram — Dataflow, Workflow, C4, ERD —
+                        as a labelled cluster inside a parent system with
+                        <code style="color: var(--primary)">Choreo.embed/4</code>.
+                        Nodes are prefixed to avoid ID collisions; edges carry
+                        their original metadata.
+                    </p>
 
                 <div class="feature-grid">
                     <!-- Step 1 -->
@@ -2468,53 +2661,42 @@ Choreo.to_mermaid(platform)</code></pre>
                         style="height: 380px"
                     ></div>
                 </div>
-            </div>
-        </section>
+                </div>
 
-        <!-- Cross-Diagram Tracing Section -->
-        <section id="tracing" class="section">
-            <div class="container">
-                <div class="section-header">
-                    <span class="section-label">Semantic Tracing</span>
-                    <h2 class="section-title">Cross-Diagram Impact Analysis</h2>
-                    <p class="section-subtitle">
+                <div id="ops-tracing" class="ops-panel" role="tabpanel">
+                    <p class="ops-panel-lead">
                         Declare semantic links between nodes in different
                         diagram schemas.
                         <code style="color: var(--primary)"
                             >Choreo.trace/4</code
                         >
-                        records a typed relationship (<code
+                        records typed relationships (<code
                             style="color: var(--primary)"
                             >:reads</code
                         >, <code style="color: var(--primary)">:writes</code>,
-                        <code style="color: var(--primary)">:triggers</code>, …)
+                        <code style="color: var(--primary)">:triggers</code>)
                         that
                         <code style="color: var(--primary)"
                             >Choreo.Analysis.Tracing</code
                         >
-                        can walk transitively to answer &ldquo;if this table
+                        walks transitively to answer &ldquo;if this table
                         changes, what workflows break?&rdquo;
                     </p>
-                </div>
 
-                <div class="feature-grid feature-grid--asymmetric">
-                    <!-- Code example -->
-                    <div class="showcase-panel">
-                        <div class="showcase-panel-header">
-                            <div class="dot dot-red"></div>
-                            <div class="dot dot-amber"></div>
-                            <div class="dot dot-green"></div>
-                            <span class="panel-filename"
-                                >cross_schema_trace.exs</span
-                            >
-                        </div>
-                        <div
-                            class="showcase-code-block"
-                            style="height: 520px; overflow-y: auto"
+                <!-- Row 1 (1): Full-width code example -->
+                <div class="showcase-panel">
+                    <div class="showcase-panel-header">
+                        <div class="dot dot-red"></div>
+                        <div class="dot dot-amber"></div>
+                        <div class="dot dot-green"></div>
+                        <span class="panel-filename"
+                            >cross_schema_trace.exs</span
                         >
-                            <pre
-                                class="language-elixir"
-                            ><code class="language-elixir">alias Choreo
+                    </div>
+                    <div class="showcase-code-block" style="height: auto">
+                        <pre
+                            class="language-elixir"
+                        ><code class="language-elixir">alias Choreo
 alias Choreo.Analysis.Tracing
 
 # Embed ERD schema + Workflow into one parent system
@@ -2540,14 +2722,12 @@ Tracing.trace_path(platform, :wf_auth, :db_orders)
 # => {:ok, [:wf_auth, :wf_charge, :db_orders]}
 
 # Render with trace arrows visible
-Choreo.to_dot(platform, show_traces: true)</code></pre>
-                        </div>
+Choreo.to_mermaid(platform, show_traces: true)</code></pre>
                     </div>
+                </div>
 
-                    <!-- How it works explanation -->
-                    <div
-                        style="display: flex; flex-direction: column; gap: 1rem"
-                    >
+                <!-- Row 2 (2, 2): Explanation + Analysis functions -->
+                <div class="feature-grid" style="margin-top: 1.5rem">
                         <div class="showcase-panel">
                             <div class="showcase-panel-header">
                                 <span class="panel-filename"
@@ -2733,44 +2913,38 @@ Choreo.to_dot(platform, show_traces: true)</code></pre>
                                 </table>
                             </div>
                         </div>
+                    </div>
 
-                        <div class="showcase-panel">
-                            <div class="showcase-panel-header">
-                                <span class="panel-filename"
-                                    >rendered trace diagram</span
-                                >
-                            </div>
-                            <div
-                                class="showcase-diagram-block"
-                                id="diag-tracing-feature"
-                                style="
-                                    height: 320px;
-                                    background: var(--surface-paper);
-                                "
-                            ></div>
+                    <!-- Row 3 (1): Full-width rendered trace diagram -->
+                    <div class="showcase-panel" style="margin-top: 1.5rem">
+                        <div class="showcase-panel-header">
+                            <div class="dot dot-red"></div>
+                            <div class="dot dot-amber"></div>
+                            <div class="dot dot-green"></div>
+                            <span class="panel-filename"
+                                >rendered trace diagram</span
+                            >
                         </div>
+                        <div
+                            class="showcase-diagram-block"
+                            id="diag-tracing-feature"
+                            style="
+                                height: 360px;
+                                background: var(--surface-paper);
+                            "
+                        ></div>
                     </div>
                 </div>
-            </div>
-        </section>
 
-        <!-- Filter Feature Section -->
-        <section id="filter" class="section">
-            <div class="container">
-                <div class="section-header">
-                    <span class="section-label">Predicate Filtering</span>
-                    <h2 class="section-title">
-                        Filter Any Diagram by Node Type
-                    </h2>
-                    <p class="section-subtitle">
+                <div id="ops-filter" class="ops-panel" role="tabpanel">
+                    <p class="ops-panel-lead">
                         <code style="color: var(--primary)"
                             >Choreo.View.filter/2</code
                         >
-                        keeps only nodes that match a predicate. Use it to
-                        remove internals for stakeholder decks, or isolate
+                        keeps only nodes that match a predicate — ideal for
+                        removing internals for stakeholder decks or isolating
                         specific node types across any diagram module.
                     </p>
-                </div>
 
                 <div class="feature-grid">
                     <!-- Code -->
@@ -2781,7 +2955,7 @@ Choreo.to_dot(platform, show_traces: true)</code></pre>
                             <div class="dot dot-green"></div>
                             <span class="panel-filename">filter_notes.exs</span>
                         </div>
-                        <div class="showcase-code-block" style="height: 280px">
+                        <div class="showcase-code-block" style="height: 420px">
                             <pre
                                 class="language-elixir"
                             ><code class="language-elixir">alias Choreo.MindMap
@@ -2806,7 +2980,7 @@ clean =
     data[:node_type] != :note
   end)
 
-MindMap.to_dot(clean)</code></pre>
+MindMap.to_mermaid(clean)</code></pre>
                         </div>
                     </div>
 
@@ -2823,30 +2997,21 @@ MindMap.to_dot(clean)</code></pre>
                         <div
                             class="showcase-diagram-block"
                             id="diag-filter"
-                            style="height: 280px"
+                            style="height: 420px"
                         ></div>
                     </div>
                 </div>
-            </div>
-        </section>
+                </div>
 
-        <!-- Zoom Feature Section -->
-        <section id="zoom" class="section">
-            <div class="container">
-                <div class="section-header">
-                    <span class="section-label">Semantic Zoom</span>
-                    <h2 class="section-title">
-                        Zoom In and Out of Detail Levels
-                    </h2>
-                    <p class="section-subtitle">
+                <div id="ops-zoom" class="ops-panel" role="tabpanel">
+                    <p class="ops-panel-lead">
                         <code style="color: var(--primary)"
                             >Choreo.View.zoom/2</code
                         >
                         filters diagrams by module-defined zoom levels. Each
-                        type defines what level 0, 1, 2 … means — so zooming is
-                        semantic, not just geometric.
+                        diagram type defines what level 0, 1, 2 &hellip; means
+                        — so zooming is semantic, not just geometric.
                     </p>
-                </div>
 
                 <div class="feature-grid">
                     <!-- Code -->
@@ -2859,7 +3024,7 @@ MindMap.to_dot(clean)</code></pre>
                                 >zoom_overview.exs</span
                             >
                         </div>
-                        <div class="showcase-code-block" style="height: 280px">
+                        <div class="showcase-code-block" style="height: 420px">
                             <pre
                                 class="language-elixir"
                             ><code class="language-elixir">alias Choreo.MindMap
@@ -2881,7 +3046,7 @@ map =
 # Zoom out to show only root + topics
 overview = View.zoom(map, level: 1)
 
-MindMap.to_dot(overview)</code></pre>
+MindMap.to_mermaid(overview)</code></pre>
                         </div>
                     </div>
 
@@ -2898,23 +3063,18 @@ MindMap.to_dot(overview)</code></pre>
                         <div
                             class="showcase-diagram-block"
                             id="diag-zoom"
-                            style="height: 280px"
+                            style="height: 420px"
                         ></div>
                     </div>
                 </div>
-            </div>
-        </section>
-
-        <!-- Static Analysis Engine Table -->
-        <section id="analysis" class="section">
-            <div class="container">
-                <div class="section-header">
-                    <h2 class="section-title">Static Analysis Engine</h2>
-                    <p class="section-subtitle">
-                        Choreo acts as a query engine over domain models —
-                        detecting architectural issues without running code.
-                    </p>
                 </div>
+
+                <div id="ops-analysis" class="ops-panel" role="tabpanel">
+                    <p class="ops-panel-lead">
+                        Choreo acts as a static query engine over every domain
+                        model — detecting architectural issues without running
+                        code.
+                    </p>
 
                 <div class="analysis-wrapper">
                     <table class="analysis-table">
@@ -3097,6 +3257,7 @@ MindMap.to_dot(overview)</code></pre>
                             </tr>
                         </tbody>
                     </table>
+                </div>
                 </div>
             </div>
         </section>
@@ -3507,20 +3668,30 @@ end</pre>
   style order_placed fill:#10b981,color:#fff
   style order_summary fill:#8b5cf6,color:#fff`,
 
-                requirement: `graph LR
-  security["Security Team"]
-  mfa["REQ-001\nMFA required"]
-  auth["Auth Service"]
-  test["MFA login test"]
-
-  security -->|owns| mfa
-  auth -->|satisfies| mfa
-  test -->|verifies| mfa
-
-  style security fill:#38bdf8,color:#0c1a2e
-  style mfa fill:#f59e0b,color:#fff
-  style auth fill:#6366f1,color:#fff
-  style test fill:#10b981,color:#fff`,
+                requirement: `requirementDiagram
+classDef lowRisk fill:#22c55e
+classDef mediumRisk fill:#eab308
+classDef highRisk fill:#f97316
+classDef criticalRisk fill:#ef4444
+functionalRequirement mfa {
+    id: "REQ-001"
+    text: "Users must authenticate with MFA"
+    risk: Medium
+    verifymethod: Test
+}
+element security {
+    type: "stakeholder"
+}
+element auth {
+    type: "component"
+}
+element mfa_test {
+    type: "test"
+}
+security - traces -> mfa
+auth - satisfies -> mfa
+mfa_test - verifies -> mfa
+class mfa mediumRisk`,
 
                 erd: `erDiagram
   users ||--o{ orders : places
@@ -3577,12 +3748,12 @@ end</pre>
   payment_gw["💳 Payment Gateway\n(External)"]
   email_svc["✉ Email Service\n(External)"]
 
-  customer --> web
-  admin --> api
-  web --> api
-  api --> db
-  api --> payment_gw
-  api --> email_svc
+  customer -->|Browses| web
+  admin -->|Manages| api
+  web -->|JSON/HTTPS| api
+  api -->|Orders| db
+  api -->|Charges cards| payment_gw
+  api -->|Receipts| email_svc
 
   style customer fill:#1d4ed8,color:#fff
   style admin fill:#7c3aed,color:#fff
@@ -3836,8 +4007,10 @@ elixir((Elixir))
                 renderDiagram(tabId);
             }
 
-            function toggleNav() {
-                document.getElementById("nav-links").classList.toggle("open");
+            function toggleNav(btn) {
+                const nav = document.getElementById("nav-links");
+                const isOpen = nav.classList.toggle("open");
+                if (btn) btn.setAttribute("aria-expanded", String(isOpen));
             }
 
             // Close mobile nav when a link is clicked
@@ -3846,8 +4019,40 @@ elixir((Elixir))
                     document
                         .getElementById("nav-links")
                         .classList.remove("open");
+                    const toggle = document.querySelector(".nav-toggle");
+                    if (toggle) toggle.setAttribute("aria-expanded", "false");
                 });
             });
+
+            const opsDiagrams = {
+                embed: { id: "diag-embed-feature", key: "embed" },
+                tracing: { id: "diag-tracing-feature", key: "tracing" },
+                filter: { id: "diag-filter", key: "filter" },
+                zoom: { id: "diag-zoom", key: "zoom" },
+            };
+            const renderedOps = new Set();
+
+            async function ensureOpsDiagram(opId) {
+                const cfg = opsDiagrams[opId];
+                if (!cfg || renderedOps.has(opId)) return;
+                renderedOps.add(opId);
+                await renderStatic(cfg.id, tabPresets[cfg.key]);
+            }
+
+            async function switchOpsTab(opId, btn) {
+                document.querySelectorAll(".ops-tab-btn").forEach((b) => {
+                    b.classList.remove("active");
+                    b.setAttribute("aria-selected", "false");
+                });
+                document
+                    .querySelectorAll(".ops-panel")
+                    .forEach((p) => p.classList.remove("active"));
+                btn.classList.add("active");
+                btn.setAttribute("aria-selected", "true");
+                const panel = document.getElementById(`ops-${opId}`);
+                if (panel) panel.classList.add("active");
+                await ensureOpsDiagram(opId);
+            }
 
             function copyInstall() {
                 const text =
@@ -4126,11 +4331,11 @@ reqs =
     security = stakeholder("Security Team")
     mfa = functional("Users must authenticate with MFA", id: "REQ-001")
     auth = component("Auth Service")
-    test = test_case("MFA login test")
+    mfa_test = test_case("MFA login test")
 
     security ~> mfa |> traces("owns")
     auth ~> mfa |> satisfies("implements")
-    test ~> mfa |> verifies("proves")
+    mfa_test ~> mfa |> verifies("proves")
   end`,
 
                 seq: `alias Choreo.Lab.DSL.Sequence, as: SequenceDSL
@@ -4276,17 +4481,12 @@ workflow =
                 switchCodeStyle("dsl");
 
                 // Render teaser hero diagram
-                mermaid.init(
-                    undefined,
-                    document.querySelectorAll(".teaser-diagram .mermaid"),
-                );
-                // Render initial C4 tab
+                await mermaid.run({
+                    nodes: document.querySelectorAll(".teaser-diagram .mermaid"),
+                });
+                // Render initial C4 tab and initial Graph Operations tab
                 await renderDiagram("c4");
-                // Render feature-section static diagrams
-                await renderStatic("diag-embed-feature", tabPresets.embed);
-                await renderStatic("diag-tracing-feature", tabPresets.tracing);
-                await renderStatic("diag-filter", tabPresets.filter);
-                await renderStatic("diag-zoom", tabPresets.zoom);
+                await ensureOpsDiagram("embed");
             });
         </script>
     </body>
