@@ -681,20 +681,16 @@ defmodule Choreo do
         # Multigraph parallel edges
         child_edges = get_in(child_diagram, [Access.key(:graph), Access.key(:edges)]) || %{}
 
-        Enum.reduce(child_edge_meta, {updated_graph, system.edge_meta}, fn {edge_id, meta},
-                                                                           {g_acc, m_acc} ->
-          case Map.get(child_edges, edge_id) do
-            {from, to, weight} ->
-              new_from = :"#{prefix}#{from}"
-              new_to = :"#{prefix}#{to}"
+        Enum.reduce(child_edges, {updated_graph, system.edge_meta}, fn {edge_id,
+                                                                        {from, to, weight}},
+                                                                       {g_acc, m_acc} ->
+          meta = Map.get(child_edge_meta, edge_id, %{})
+          new_from = :"#{prefix}#{from}"
+          new_to = :"#{prefix}#{to}"
 
-              {g_acc, new_edge_id} = Yog.Multi.add_edge(g_acc, new_from, new_to, weight)
-              m_acc = Map.put(m_acc, new_edge_id, meta)
-              {g_acc, m_acc}
-
-            _ ->
-              {g_acc, m_acc}
-          end
+          {g_acc, new_edge_id} = Yog.Multi.add_edge(g_acc, new_from, new_to, weight)
+          m_acc = Map.put(m_acc, new_edge_id, meta)
+          {g_acc, m_acc}
         end)
       else
         # Simple graph edges

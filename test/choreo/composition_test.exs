@@ -66,6 +66,22 @@ defmodule Choreo.CompositionTest do
     assert length(edges) == 2
   end
 
+  test "embeds multigraph edges even when edge_meta is missing" do
+    child =
+      Choreo.new()
+      |> Choreo.add_service(:a)
+      |> Choreo.add_service(:b)
+      |> Choreo.connect(:a, :b)
+      |> Map.put(:edge_meta, %{})
+
+    system =
+      Choreo.new()
+      |> Choreo.add_cluster("sub")
+      |> Choreo.embed(child, "sub", prefix: "c_")
+
+    assert [{:c_a, :c_b, 1}] = Choreo.edges(system)
+  end
+
   test "embeds a Dataflow diagram with nested clusters and custom names" do
     flow =
       Dataflow.new()
