@@ -2,21 +2,26 @@
 
 ## [Unreleased]
 
+### Added
+
+- Optional local `:mermaid_cli` tests (`mix test --include mermaid_cli`) to validate rendered diagrams with `mmdc`.
+
 ### Fixed
 
-- Internal JSON helper: Use Elixir's built-in `JSON` module as a zero-dependency fallback when `Jason` is not loaded.
-- `Choreo.MCP`: Make `choreo_update_design_section` fence-aware so `#` comments inside code blocks do not corrupt section replacements, and enforce `.livemd` path validation (with optional `CHOREO_MCP_ROOT` scoping).
-- `Choreo.Analysis`: Preserve `edge_meta` for retained edges in `reduce_transitive/1`, and support `:spof` and `:k_core` measures directly in `centrality/2`.
-- `Choreo.View`: Avoid re-enqueueing visited nodes during multigraph ego-graph BFS and remove dead dispatch code in `graph_successor_ids/2`.
-- `Choreo.Lab.Siren`: Render Mermaid error messages via `textContent` instead of `innerHTML`.
-- `Choreo.Livebook`: Use AST rewriting in `evaluate_blocks/1` for `Mix.install/1` stripping and `Siren`/`Sketch` substitution so nested parentheses and string literals are handled safely.
-- `Choreo.embed/4`: Iterate over multigraph edges directly so edges without `edge_meta` are preserved when embedding.
-- Internal multigraph cycle detection: Find all overlapping elementary cycles via canonical-start DFS.
+- Internal JSON helper: Fall back to Elixir's built-in `JSON` module when `Jason` is not loaded.
+- `Choreo.MCP`: Make `choreo_update_design_section` fence-aware and enforce `.livemd` path validation.
+- `Choreo.Analysis`: Preserve `edge_meta` in `reduce_transitive/1` and support `:spof`/`:k_core` in `centrality/2`.
+- `Choreo.View`: Avoid re-enqueueing visited nodes in multigraph ego-graph BFS and remove dead dispatch code.
+- `Choreo.Lab.Siren`: Render Mermaid error messages with `textContent` instead of `innerHTML`.
+- `Choreo.Livebook`: Rewrite `Mix.install/1` and `Siren`/`Sketch` calls via AST in `evaluate_blocks/1`.
+- `Choreo.embed/4`: Iterate multigraph edges directly so edges without `edge_meta` are preserved.
+- Multigraph cycle detection: Find all overlapping elementary cycles via canonical-start DFS.
+- Mermaid renderers: Sanitize flowchart/native labels, subgraph IDs, and style descriptions, and fix quote escaping across all renderers (including `stateDiagram-v2`, `requirementDiagram`, C4, and UML).
 
 ### Changed
 
-- `mix.exs`: Enable protocol consolidation in `:prod` and add missing modules/guides (`Choreo.Requirement`, `Choreo.Sequence.Render.*`, `Choreo.MCP`, `Choreo.Livebook`, `guides/lab_cheatsheet.md`) to ExDoc groups.
-- Deduplicated internal boilerplate across domains: shared `Choreo.Viewable` rebuild helpers, delegated Mermaid renderer theme presets to DOT theme modules, extracted shared `NimbleOptions` node schemas and Mermaid flowchart rendering helpers, and consolidated shared `Choreo.Lab.DSL.Compiler` helpers and autocomplete stub generation.
+- `mix.exs`: Enable `:prod` protocol consolidation and add missing modules and guides to ExDoc groups.
+- Deduplicated internal domain boilerplate (viewable rebuilders, themes, schemas, flowchart helpers, and DSL compiler utilities).
 
 ## [0.14.1] - 2026-09-12
 

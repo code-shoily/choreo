@@ -75,7 +75,9 @@ defmodule Choreo.Dependency.Render.Mermaid do
           |> Map.put(:direction, direction)
           |> Map.put(:node_shape, &node_shape_fn/2)
           |> Map.put(:node_label, &node_label/2)
-          |> Map.put(:edge_label, fn edge_id, _weight -> edge_label(deps, edge_id) end)
+          |> Map.put(:edge_label, fn edge_id, _weight ->
+            deps |> edge_label(edge_id) |> Choreo.Render.Mermaid.sanitize_edge_label()
+          end)
           |> Map.put(:node_attributes, node_attributes_fn(theme, hl_nodes))
           |> Map.put(:edge_attributes, edge_attributes_fn(deps, cycle_edges, theme, hl_edges))
           |> Map.put(:default_font_color, theme.node_fontcolor)
@@ -93,13 +95,14 @@ defmodule Choreo.Dependency.Render.Mermaid do
   defp to_native_class_diagram(deps, opts) do
     direction = Keyword.get(opts, :direction, :td)
     direction_part = "  direction #{String.upcase(to_string(direction))}\n"
+    id_map = Choreo.Render.Mermaid.native_id_map(Map.keys(deps.graph.nodes), "dep")
 
     class_defs =
       deps.graph.nodes
       |> Enum.sort_by(fn {id, _data} -> id end)
       |> Enum.map_join("\n", fn {id, data} ->
-        label = data[:label] || to_string(id)
-        safe_id = id |> to_string() |> String.replace(~r/[^a-zA-Z0-9_]/, "_")
+        label = Choreo.Render.Mermaid.native_label(data[:label] || to_string(id))
+        safe_id = Map.fetch!(id_map, id)
 
         stereotype =
           case data[:node_type] do
@@ -137,9 +140,9 @@ defmodule Choreo.Dependency.Render.Mermaid do
             _ -> "-->"
           end
 
-        label = meta[:label] || to_string(type)
-        safe_from = from |> to_string() |> String.replace(~r/[^a-zA-Z0-9_]/, "_")
-        safe_to = to |> to_string() |> String.replace(~r/[^a-zA-Z0-9_]/, "_")
+        label = Choreo.Render.Mermaid.native_label(meta[:label] || to_string(type))
+        safe_from = Map.fetch!(id_map, from)
+        safe_to = Map.fetch!(id_map, to)
         "  #{safe_from} #{arrow} #{safe_to} : #{label}"
       end)
 

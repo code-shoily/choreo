@@ -188,9 +188,71 @@ defmodule Choreo.Render.Mermaid do
     |> String.replace("\\", "/")
     |> String.replace("\"", "'")
     |> String.replace("|", "/")
+    |> String.replace(";", ",")
+    |> String.replace("#", "")
     |> String.replace(~r/[\r\n\t]+/, " ")
     |> String.replace(~r/\s+/, " ")
     |> String.trim()
+  end
+
+  @edge_special_chars [
+    "|",
+    "\"",
+    "\n",
+    "\r",
+    "<",
+    ">",
+    "[",
+    "]",
+    "(",
+    ")",
+    "{",
+    "}",
+    ";",
+    "#",
+    ":",
+    "--"
+  ]
+
+  @doc false
+  @spec sanitize_edge_label(any()) :: String.t()
+  def sanitize_edge_label(nil), do: ""
+  def sanitize_edge_label(""), do: ""
+
+  def sanitize_edge_label(label) do
+    str = to_string(label)
+
+    if String.contains?(str, @edge_special_chars) do
+      "\"#{sanitize_quoted_label(str)}\""
+    else
+      str
+    end
+  end
+
+  @doc false
+  @spec sanitize_quoted_label(any()) :: String.t()
+  def sanitize_quoted_label(nil), do: ""
+
+  def sanitize_quoted_label(label) do
+    label
+    |> to_string()
+    |> String.replace("\r\n", "\n")
+    |> String.replace("\r", "\n")
+    |> String.replace("\n", "<br/>")
+    |> String.replace("#", "#35;")
+    |> String.replace("\"", "#quot;")
+    |> String.replace("|", "#124;")
+  end
+
+  @doc false
+  @spec sanitize_undirected_edge_label(any()) :: String.t()
+  def sanitize_undirected_edge_label(nil), do: ""
+  def sanitize_undirected_edge_label(""), do: ""
+
+  def sanitize_undirected_edge_label(label) do
+    label
+    |> native_label()
+    |> String.replace(~r/-{2,}/, "-")
   end
 
   # ============================================================================
@@ -256,7 +318,14 @@ defmodule Choreo.Render.Mermaid do
         end
 
       if desc = data[:description] do
-        [{:title, desc} | attrs]
+        safe_desc =
+          desc
+          |> to_string()
+          |> String.replace(~r/[,;:\r\n#]+/, " ")
+          |> String.replace(~r/\s+/, " ")
+          |> String.trim()
+
+        if safe_desc == "", do: attrs, else: [{:title, safe_desc} | attrs]
       else
         attrs
       end
@@ -277,7 +346,7 @@ defmodule Choreo.Render.Mermaid do
             "#{field_name}: #{field_type}"
         end)
 
-      "\"#{name}<br>------------------<br>#{rows}\""
+      "#{name}<br>------------------<br>#{rows}"
     else
       Map.get(data, :label, "")
     end
@@ -343,14 +412,10 @@ defmodule Choreo.Render.Mermaid do
         true -> ""
       end
 
-    if label != "" do
-      if String.contains?(label, ["<", ">", "[", "]", "(", ")", "-"]) do
-        "\"" <> String.replace(label, "\"", "\\\"") <> "\""
-      else
-        label
-      end
+    if system.graph.kind == :undirected do
+      sanitize_undirected_edge_label(label)
     else
-      ""
+      sanitize_edge_label(label)
     end
   end
 

@@ -361,8 +361,10 @@ defmodule Choreo.Internal do
   end
 
   defp clean_cluster_name(name) do
-    name = to_string(name)
-    String.replace_prefix(name, "cluster_", "")
+    name
+    |> to_string()
+    |> String.replace_prefix("cluster_", "")
+    |> Choreo.Render.Mermaid.native_identifier("cluster")
   end
 
   @doc """

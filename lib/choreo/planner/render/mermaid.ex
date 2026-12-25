@@ -112,7 +112,7 @@ defmodule Choreo.Planner.Render.Mermaid do
   end
 
   defp render_kanban_card(planner, id, data) do
-    name = escape(data[:title] || inspect(id))
+    name = sanitize_kanban_label(data[:title] || inspect(id))
     task_id = sanitize_id(id)
     meta = kanban_meta(planner, id, data)
 
@@ -182,7 +182,7 @@ defmodule Choreo.Planner.Render.Mermaid do
           task_results =
             Enum.map(col_tasks, fn {id, data} ->
               task_id = sanitize_id(id)
-              name = escape(data[:title] || inspect(id))
+              name = Choreo.Render.Mermaid.sanitize_quoted_label(data[:title] || inspect(id))
               fill = Map.get(@status_colors, status, "#e5e7eb")
               stroke_color = Choreo.Internal.darken(fill)
 
@@ -233,13 +233,13 @@ defmodule Choreo.Planner.Render.Mermaid do
       end
 
     if tasks == [] do
-      "gantt\n    title #{escape(title)}\n"
+      "gantt\n    title #{sanitize_gantt_label(title)}\n"
     else
       schedule = compute_schedule(planner, tasks, base_date)
 
       header = [
         "gantt",
-        "    title #{escape(title)}",
+        "    title #{sanitize_gantt_label(title)}",
         "    dateFormat YYYY-MM-DD"
       ]
 
@@ -250,7 +250,7 @@ defmodule Choreo.Planner.Render.Mermaid do
           task_lines =
             Enum.map(section_tasks, fn {id, data} -> render_gantt_task(id, data, schedule) end)
 
-          ["    section #{escape(section_name)}" | task_lines]
+          ["    section #{sanitize_gantt_label(section_name)}" | task_lines]
         end)
 
       (header ++ section_lines)
@@ -260,7 +260,7 @@ defmodule Choreo.Planner.Render.Mermaid do
   end
 
   defp render_gantt_task(id, data, schedule) do
-    name = escape(data[:title] || inspect(id))
+    name = sanitize_gantt_label(data[:title] || inspect(id))
     {start_date, duration_days} = Map.fetch!(schedule, id)
     tags = gantt_tags(data)
     task_id = sanitize_id(id)
@@ -577,8 +577,20 @@ defmodule Choreo.Planner.Render.Mermaid do
   defp sanitize_id(id) when is_binary(id), do: String.replace(id, ~r/[^a-zA-Z0-9_]/, "_")
   defp sanitize_id(id), do: "node_#{inspect(id)}"
 
-  defp escape(str) do
-    str |> to_string() |> String.replace("\"", "\\\"")
+  defp sanitize_kanban_label(str) do
+    str
+    |> Choreo.Render.Mermaid.native_label()
+    |> String.replace(~r/[\[\]]+/, " ")
+    |> String.replace(~r/\s+/, " ")
+    |> String.trim()
+  end
+
+  defp sanitize_gantt_label(str) do
+    str
+    |> Choreo.Render.Mermaid.native_label()
+    |> String.replace(":", " -")
+    |> String.replace(~r/\s+/, " ")
+    |> String.trim()
   end
 
   defp escape_meta(str) do
@@ -645,7 +657,7 @@ defmodule Choreo.Planner.Render.Mermaid do
           end)
 
         [
-          "subgraph #{lane.id}[\"#{escape(lane.label)}\"]"
+          "subgraph #{lane.id}[\"#{Choreo.Render.Mermaid.sanitize_quoted_label(lane.label)}\"]"
           | List.insert_at(nodes_rendered, -1, "end")
         ]
       end)
@@ -672,7 +684,8 @@ defmodule Choreo.Planner.Render.Mermaid do
         if label == "" do
           "  #{from_safe} #{arrow} #{to_safe}"
         else
-          "  #{from_safe} #{arrow}|\"#{escape(label)}\"| #{to_safe}"
+          safe_label = Choreo.Render.Mermaid.sanitize_edge_label(label)
+          "  #{from_safe} #{arrow}|#{safe_label}| #{to_safe}"
         end
       end)
 

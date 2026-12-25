@@ -227,7 +227,7 @@ defmodule Choreo.ThreatModel.Render.Mermaid do
       model.graph.nodes
       |> Enum.sort_by(fn {id, _node_data} -> id end)
       |> Enum.map_join("\n", fn {id, node_data} ->
-        label = Map.get(node_data, :label, to_string(id))
+        label = Choreo.Render.Mermaid.native_label(Map.get(node_data, :label, to_string(id)))
         type = Map.get(node_data, :element_type, :process)
         m_id = mermaid_id(id)
 
@@ -250,6 +250,7 @@ defmodule Choreo.ThreatModel.Render.Mermaid do
             meta[:protocol] -> to_string(meta[:protocol])
             true -> "flow"
           end
+          |> Choreo.Render.Mermaid.native_label()
 
         crosses = ThreatModel.crosses_boundary?(model, from, to)
         encrypted = Map.get(meta, :encrypted, false)

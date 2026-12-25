@@ -70,10 +70,7 @@ defmodule Choreo.FSM.Render.Mermaid do
             if data[:label] == "", do: " ", else: data[:label] || ""
           end)
           |> Map.put(:edge_label, fn _edge_id, weight ->
-            case weight || "" do
-              "" -> ""
-              label -> "\"#{String.replace(label, "\"", "\\\"")}\""
-            end
+            Choreo.Render.Mermaid.sanitize_edge_label(weight)
           end)
           |> Map.put(:node_shape, :circle)
           |> Map.put(:node_attributes, node_attributes_fn(theme, fsm, hl_nodes))
@@ -148,11 +145,7 @@ defmodule Choreo.FSM.Render.Mermaid do
   end
 
   defp escape_state_label(label) do
-    label
-    |> to_string()
-    |> String.replace("\\", "\\\\")
-    |> String.replace("\"", "\\\"")
-    |> String.replace(~r/[\r\n]+/, " ")
+    Choreo.Render.Mermaid.native_label(label)
   end
 
   defp escape_transition_label(label) do

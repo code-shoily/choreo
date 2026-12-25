@@ -28,6 +28,7 @@ defmodule Choreo.Domain do
   """
 
   alias __MODULE__
+  alias Choreo.Render.Mermaid, as: MermaidRender
 
   @type t :: %__MODULE__{
           graph: Yog.Multi.Graph.t(),
@@ -689,7 +690,7 @@ defmodule Choreo.Domain do
           |> Keyword.put_new(:highlighted_nodes, domain.highlighted_nodes)
           |> Keyword.put_new(:highlighted_edges, domain.highlighted_edges)
 
-        Choreo.Render.Mermaid.to_mermaid(domain, opts)
+        MermaidRender.to_mermaid(domain, opts)
     end
   end
 
@@ -710,11 +711,14 @@ defmodule Choreo.Domain do
   defp to_native_class_diagram(domain, opts) do
     direction = Keyword.get(opts, :direction, :td)
     direction_part = "  direction #{String.upcase(to_string(direction))}\n"
+    id_map = MermaidRender.native_id_map(Map.keys(domain.graph.nodes), "class")
 
     class_defs =
       domain.graph.nodes
       |> Enum.sort_by(fn {id, _data} -> id end)
       |> Enum.map_join("\n", fn {id, data} ->
+        safe_id = Map.fetch!(id_map, id)
+
         stereotype =
           if data[:type] do
             "    <<#{data[:type]}>>"
@@ -738,7 +742,7 @@ defmodule Choreo.Domain do
           |> Enum.filter(&(&1 != ""))
           |> Enum.join("\n")
 
-        "  class #{id} {\n#{body}\n  }"
+        "  class #{safe_id} {\n#{body}\n  }"
       end)
 
     relations =
@@ -748,8 +752,8 @@ defmodule Choreo.Domain do
       |> Enum.map_join("\n", fn edge_id ->
         {from, to, _weight} = Map.get(domain.graph.edges, edge_id)
         meta = Map.get(domain.edge_meta, edge_id, %{})
-        label = if l = meta[:label], do: " : #{l}", else: ""
-        "  #{from} --> #{to}#{label}"
+        label = if l = meta[:label], do: " : #{MermaidRender.native_label(l)}", else: ""
+        "  #{Map.fetch!(id_map, from)} --> #{Map.fetch!(id_map, to)}#{label}"
       end)
 
     "classDiagram\n" <> direction_part <> class_defs <> "\n" <> relations <> "\n"
@@ -775,10 +779,14 @@ defmodule Choreo.Domain do
   end
 
   defp to_native_erd(domain, _opts) do
+    id_map = MermaidRender.native_id_map(Map.keys(domain.graph.nodes), "entity")
+
     entity_defs =
       domain.graph.nodes
       |> Enum.sort_by(fn {id, _data} -> id end)
       |> Enum.map_join("\n", fn {id, data} ->
+        safe_id = Map.fetch!(id_map, id)
+
         fields =
           (data[:fields] || [])
           |> Enum.map_join("\n", fn
@@ -793,9 +801,9 @@ defmodule Choreo.Domain do
           end)
 
         if fields != "" do
-          "  #{id} {\n#{fields}\n  }"
+          "  #{safe_id} {\n#{fields}\n  }"
         else
-          "  #{id}"
+          "  #{safe_id}"
         end
       end)
 
@@ -806,8 +814,13 @@ defmodule Choreo.Domain do
       |> Enum.map_join("\n", fn edge_id ->
         {from, to, _weight} = Map.get(domain.graph.edges, edge_id)
         meta = Map.get(domain.edge_meta, edge_id, %{})
-        label = if l = meta[:label], do: " : \"#{l}\"", else: " : \"relates\""
-        "  #{from} }|..|{ #{to}#{label}"
+
+        label =
+          if l = meta[:label],
+            do: " : \"#{MermaidRender.native_label(l)}\"",
+            else: " : \"relates\""
+
+        "  #{Map.fetch!(id_map, from)} }|..|{ #{Map.fetch!(id_map, to)}#{label}"
       end)
 
     "erDiagram\n" <> entity_defs <> "\n" <> relations <> "\n"

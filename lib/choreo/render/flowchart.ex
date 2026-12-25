@@ -42,11 +42,17 @@ defmodule Choreo.Render.Flowchart do
     direction = Keyword.get(opts, :direction, default_direction)
     subgraphs = Map.get(config, :subgraphs, [])
 
+    edge_label_fn = Map.fetch!(config, :edge_label)
+
+    safe_edge_label_fn = fn eid, weight ->
+      eid |> edge_label_fn.(weight) |> Choreo.Render.Mermaid.sanitize_edge_label()
+    end
+
     base =
       Yog.Multi.Mermaid.default_options()
       |> Map.put(:direction, direction)
       |> Map.put(:node_label, Map.fetch!(config, :node_label))
-      |> Map.put(:edge_label, Map.fetch!(config, :edge_label))
+      |> Map.put(:edge_label, safe_edge_label_fn)
       |> Map.put(:node_shape, Map.fetch!(config, :node_shape))
       |> Map.put(:node_attributes, Map.fetch!(config, :node_attributes))
       |> Map.put(:edge_attributes, Map.fetch!(config, :edge_attributes))

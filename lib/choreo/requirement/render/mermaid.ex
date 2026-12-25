@@ -211,15 +211,7 @@ defmodule Choreo.Requirement.Render.Mermaid do
   end
 
   defp sanitize_text(text) do
-    text = to_string(text)
-
-    escaped =
-      text
-      |> String.replace("\\", "\\\\")
-      |> String.replace("\"", "\\\"")
-      |> String.replace("\n", " ")
-
-    "\"#{escaped}\""
+    "\"#{Choreo.Render.Mermaid.native_label(text)}\""
   end
 
   # ============================================================================

@@ -196,10 +196,10 @@ defmodule Choreo.C4.Render.Mermaid do
 
     cond do
       tech && tech != "" ->
-        "\"#{label} [#{tech}]\""
+        "#{label} [#{tech}]"
 
       label != "" ->
-        "\"#{label}\""
+        label
 
       true ->
         ""

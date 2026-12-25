@@ -613,7 +613,7 @@ defmodule Choreo.FSMTest do
         |> FSM.add_transition(:quoted, :done, label: "accept|reject\nnext")
 
       mermaid = FSM.to_mermaid(fsm, syntax: :state_diagram)
-      assert String.contains?(mermaid, ~s(state "He said \\"go\\"" as quoted))
+      assert String.contains?(mermaid, ~s(state "He said 'go'" as quoted))
       assert String.contains?(mermaid, ~s(state "Done Safely" as done))
       assert String.contains?(mermaid, ~s(quoted --> done : accept\\|reject next))
     end

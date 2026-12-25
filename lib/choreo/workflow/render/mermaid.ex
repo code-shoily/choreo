@@ -415,9 +415,7 @@ defmodule Choreo.Workflow.Render.Mermaid do
   end
 
   defp escape_swimlane_label(label) do
-    label
-    |> to_string()
-    |> String.replace("\"", "\\\"")
+    Choreo.Render.Mermaid.sanitize_quoted_label(label)
   end
 
   defp render_edges(workflow, id_map, edge_attr_fn) do
@@ -436,7 +434,8 @@ defmodule Choreo.Workflow.Render.Mermaid do
         if label == "" do
           "  #{from_safe} #{arrow} #{to_safe}"
         else
-          "  #{from_safe} #{arrow}|\"#{escape_swimlane_label(label)}\"| #{to_safe}"
+          safe_label = Choreo.Render.Mermaid.sanitize_edge_label(label)
+          "  #{from_safe} #{arrow}|#{safe_label}| #{to_safe}"
         end
       end)
 

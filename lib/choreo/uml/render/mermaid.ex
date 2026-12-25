@@ -32,7 +32,9 @@ defmodule Choreo.UML.Render.Mermaid do
           |> Map.put(:direction, direction)
           |> Map.put(:node_shape, :rounded_rect)
           |> Map.put(:node_label, &node_label/2)
-          |> Map.put(:edge_label, fn edge_id, _weight -> edge_label(uml, edge_id) end)
+          |> Map.put(:edge_label, fn edge_id, _weight ->
+            uml |> edge_label(edge_id) |> MermaidRender.sanitize_edge_label()
+          end)
           |> Map.put(:node_attributes, node_attributes_fn(theme, hl_nodes))
           |> Map.put(:edge_attributes, edge_attributes_fn(uml, theme, hl_edges))
           |> Map.put(:default_font_color, theme.node_fontcolor)
@@ -179,7 +181,7 @@ defmodule Choreo.UML.Render.Mermaid do
            end))
       end
 
-    "\"#{stereotype_part}<b>#{label}</b>#{fields_part}#{functions_part}\""
+    "#{stereotype_part}<b>#{label}</b>#{fields_part}#{functions_part}"
   end
 
   defp edge_label(uml, edge_id) do

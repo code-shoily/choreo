@@ -94,7 +94,9 @@ defmodule Choreo.MindMap.Render.Mermaid do
         base =
           Yog.Multi.Mermaid.default_options()
           |> Map.put(:node_label, &node_label/2)
-          |> Map.put(:edge_label, fn edge_id, _weight -> edge_label(virtual_map, edge_id) end)
+          |> Map.put(:edge_label, fn edge_id, _weight ->
+            virtual_map |> edge_label(edge_id) |> Choreo.Render.Mermaid.sanitize_edge_label()
+          end)
           |> Map.put(:node_shape, &node_shape_fn/2)
           |> Map.put(:node_attributes, node_attributes_fn(theme, hl_nodes))
           |> Map.put(:edge_attributes, edge_attributes_fn(virtual_map, hl_edges))
@@ -183,11 +185,8 @@ defmodule Choreo.MindMap.Render.Mermaid do
 
   defp sanitize_native_hierarchy_label(label) do
     label
-    |> to_string()
-    |> String.replace("\\", "/")
-    |> String.replace("\"", "'")
-    |> String.replace("|", "/")
-    |> String.replace(~r/[\r\n\t]+/, " ")
+    |> Choreo.Render.Mermaid.native_label()
+    |> String.replace(~r/[\(\)\[\]\{\}]+/, " ")
     |> String.replace(~r/\s+/, " ")
     |> String.trim()
     |> case do
