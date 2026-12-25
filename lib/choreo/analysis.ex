@@ -342,6 +342,18 @@ defmodule Choreo.Analysis do
         :pagerank ->
           pagerank_opts = Keyword.take(opts, [:damping, :max_iterations, :tolerance])
           Yog.Centrality.pagerank(graph, pagerank_opts)
+
+        :spof ->
+          cuts = MapSet.new(cut_vertices(diagram))
+
+          Map.new(Map.keys(graph.nodes), fn id ->
+            {id, if(MapSet.member?(cuts, id), do: 1.0, else: 0.0)}
+          end)
+
+        :k_core ->
+          diagram
+          |> core_numbers()
+          |> Map.new(fn {id, k} -> {id, k * 1.0} end)
       end
 
     ranked =
@@ -372,26 +384,11 @@ defmodule Choreo.Analysis do
   @spec heatmap(struct(), keyword()) :: struct()
   def heatmap(diagram, opts \\ []) do
     palette = Keyword.get(opts, :palette, :heat)
-    graph = get_simple_graph(diagram)
-    node_ids = Map.keys(graph.nodes)
 
     scores =
       case Keyword.get(opts, :scores) do
-        nil ->
-          case Keyword.get(opts, :measure, :degree) do
-            :spof ->
-              cuts = cut_vertices(diagram)
-              Enum.map(node_ids, fn id -> {id, if(id in cuts, do: 1.0, else: 0.0)} end)
-
-            :k_core ->
-              core_numbers(diagram) |> Map.to_list()
-
-            _ ->
-              centrality(diagram, opts)
-          end
-
-        scores ->
-          scores
+        nil -> centrality(diagram, opts)
+        scores -> scores
       end
 
     if scores == [] do
@@ -513,32 +510,42 @@ defmodule Choreo.Analysis do
 
     case Yog.Transform.transitive_reduction(graph) do
       {:ok, reduced_graph} ->
-        # We want to preserve the Multi.Graph structure if possible,
-        # but since transitive reduction by definition removes "parallel"
-        # redundant paths, we can effectively replace the multi-edges
-        # with the single edges from the reduction.
+        kept_pairs =
+          for {src, targets} <- reduced_graph.out_edges,
+              {dst, _weight} <- targets,
+              into: MapSet.new(),
+              do: {src, dst}
 
-        # 1. Start with the original diagram (to keep node metadata/clusters)
-        # 2. Clear all edges
-        # 3. Add back edges from the reduced graph
+        case diagram.graph do
+          %Yog.Multi.Graph{} = g ->
+            removed_edge_ids =
+              for {eid, {src, dst, _w}} <- g.edges,
+                  not MapSet.member?(kept_pairs, {src, dst}),
+                  do: eid
 
-        new_graph =
-          case diagram.graph do
-            %Yog.Multi.Graph{} = g ->
-              cleared = %{g | edges: %{}, next_edge_id: 0, in_edge_ids: %{}, out_edge_ids: %{}}
+            new_graph = Enum.reduce(removed_edge_ids, g, &Yog.Multi.remove_edge(&2, &1))
 
-              Enum.reduce(reduced_graph.out_edges, cleared, fn {src, targets}, acc ->
-                Enum.reduce(targets, acc, fn {dst, weight}, acc_inner ->
-                  {new_g, _} = Yog.Multi.add_edge(acc_inner, src, dst, weight)
-                  new_g
-                end)
-              end)
+            updated =
+              if Map.has_key?(diagram, :edge_meta) do
+                kept_meta = Map.take(diagram.edge_meta, Map.keys(new_graph.edges))
+                %{diagram | graph: new_graph, edge_meta: kept_meta}
+              else
+                %{diagram | graph: new_graph}
+              end
 
-            _ ->
-              reduced_graph
-          end
+            {:ok, updated}
 
-        {:ok, %{diagram | graph: new_graph}}
+          _ ->
+            updated =
+              if Map.has_key?(diagram, :edge_meta) do
+                kept_meta = Map.take(diagram.edge_meta, MapSet.to_list(kept_pairs))
+                %{diagram | graph: reduced_graph, edge_meta: kept_meta}
+              else
+                %{diagram | graph: reduced_graph}
+              end
+
+            {:ok, updated}
+        end
 
       {:error, reason} ->
         {:error, reason}

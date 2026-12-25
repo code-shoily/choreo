@@ -70,6 +70,48 @@ defmodule Choreo.AdvancedAnalysisTest do
     refute Enum.any?(edges, fn {src, dst, _} -> src == :a and dst == :c end)
   end
 
+  test "reduce_transitive preserves edge_meta for retained multigraph edges" do
+    system =
+      Choreo.new()
+      |> Choreo.add_service(:a)
+      |> Choreo.add_service(:b)
+      |> Choreo.add_service(:c)
+      |> Choreo.connect(:a, :b, label: "ab")
+      |> Choreo.connect(:b, :c, label: "bc")
+      |> Choreo.connect(:a, :c, label: "redundant")
+
+    assert {:ok, reduced} = Analysis.reduce_transitive(system)
+    assert map_size(reduced.edge_meta) == 2
+
+    labels =
+      reduced
+      |> Choreo.edges_with_meta()
+      |> Map.new(fn {src, dst, _w, meta} -> {{src, dst}, meta.label} end)
+
+    assert labels == %{{:a, :b} => "ab", {:b, :c} => "bc"}
+  end
+
+  test "centrality supports spof and k_core measures" do
+    system =
+      Choreo.new()
+      |> Choreo.add_service(:a)
+      |> Choreo.add_service(:b)
+      |> Choreo.add_service(:c)
+      |> Choreo.add_service(:tail)
+      |> Choreo.connect(:a, :b)
+      |> Choreo.connect(:b, :c)
+      |> Choreo.connect(:c, :a)
+      |> Choreo.connect(:a, :tail)
+
+    spof_scores = Analysis.centrality(system, measure: :spof) |> Map.new()
+    assert spof_scores[:a] == 1.0
+    assert spof_scores[:tail] == 0.0
+
+    k_core_scores = Analysis.centrality(system, measure: :k_core) |> Map.new()
+    assert k_core_scores[:a] == 2.0
+    assert k_core_scores[:tail] == 1.0
+  end
+
   test "path finds shortest path by default" do
     system =
       Choreo.new()
