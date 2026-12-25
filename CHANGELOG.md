@@ -14,6 +14,7 @@
 ### Changed
 
 - `mix.exs`: Enable protocol consolidation in `:prod` and add missing modules/guides (`Choreo.Requirement`, `Choreo.Sequence.Render.*`, `Choreo.MCP`, `Choreo.Livebook`, `guides/lab_cheatsheet.md`) to ExDoc groups.
+- Deduplicated internal boilerplate across domains: shared `Choreo.Internal.rebuild_view/3` and `rebuild_edge_meta/3` for `Choreo.Viewable` implementations, delegated Mermaid renderer theme presets to DOT theme modules, extracted `Choreo.Schema` for shared `NimbleOptions` node schemas, extracted `Choreo.Render.Flowchart` for Mermaid flowchart wiring, and consolidated shared Lab DSL compiler helpers and autocomplete stub generation into `Choreo.Lab.DSL.Compiler`.
 
 ## [0.14.1] - 2026-09-12
 
