@@ -14,6 +14,7 @@ defmodule Mix.Tasks.Choreo.TestLivebooks do
 
   Run this task via:
       mix choreo.test_livebooks
+      mix choreo.test_livebooks --validate-mermaid
   """
 
   # Dependencies that are either already loaded in the project or mocked headlessly.
@@ -27,7 +28,10 @@ defmodule Mix.Tasks.Choreo.TestLivebooks do
   }
 
   @impl Mix.Task
-  def run(_args) do
+  def run(args) do
+    {opts, _rest, _invalid} = OptionParser.parse(args, strict: [validate_mermaid: :boolean])
+    validate_mermaid? = Keyword.get(opts, :validate_mermaid, false)
+
     # Start the application dependencies
     Mix.Task.run("app.start")
 
@@ -43,9 +47,9 @@ defmodule Mix.Tasks.Choreo.TestLivebooks do
         IO.write("Testing #{path}... ")
 
         case run_livebook(path) do
-          :ok ->
+          {:ok, diagrams} ->
             IO.write("\e[32m[OK]\e[0m\n")
-            {:ok, path}
+            {:ok, path, diagrams}
 
           :skipped ->
             IO.write("\e[33m[SKIPPED]\e[0m\n")
@@ -66,14 +70,70 @@ defmodule Mix.Tasks.Choreo.TestLivebooks do
 
     failures = Enum.filter(results, &match?({:error, _, _}, &1))
 
-    if Enum.empty?(failures) do
-      Mix.shell().info("\n\e[32mAll Livebooks executed successfully!\e[0m")
-      :ok
-    else
-      Mix.shell().info("\n\e[31m#{length(failures)} Livebook(s) failed validation.\e[0m")
-      System.at_exit(fn _ -> System.halt(1) end)
-      :error
+    cond do
+      not Enum.empty?(failures) ->
+        Mix.shell().info("\n\e[31m#{length(failures)} Livebook(s) failed validation.\e[0m")
+        System.at_exit(fn _ -> System.halt(1) end)
+        :error
+
+      validate_mermaid? ->
+        validate_collected_mermaid(results)
+
+      true ->
+        Mix.shell().info("\n\e[32mAll Livebooks executed successfully!\e[0m")
+        :ok
     end
+  end
+
+  @doc false
+  def collect_mermaid_diagrams do
+    Path.wildcard("livebooks/**/*.livemd")
+    |> Enum.sort()
+    |> Enum.flat_map(fn path ->
+      case run_livebook(path) do
+        {:ok, diagrams} -> labeled_diagrams(path, diagrams)
+        _ -> []
+      end
+    end)
+  end
+
+  defp validate_collected_mermaid(results) do
+    diagrams =
+      Enum.flat_map(results, fn
+        {:ok, path, list} -> labeled_diagrams(path, list)
+        _ -> []
+      end)
+
+    case Livebook.find_mmdc() do
+      nil ->
+        Mix.shell().info(
+          "\n\e[33mSkipping Mermaid CLI validation (mmdc not found or running in CI).\e[0m"
+        )
+
+        :ok
+
+      mmdc ->
+        Mix.shell().info(
+          "\nValidating #{length(diagrams)} Mermaid diagram(s) from Livebooks with mmdc..."
+        )
+
+        case Livebook.validate_mermaid_with_cli(diagrams, mmdc) do
+          :ok ->
+            Mix.shell().info("\e[32mAll Livebooks and Mermaid diagrams passed!\e[0m")
+            :ok
+
+          {:error, report} ->
+            Mix.shell().info("\n\e[31mMermaid CLI validation failed:\e[0m\n#{report}")
+            System.at_exit(fn _ -> System.halt(1) end)
+            :error
+        end
+    end
+  end
+
+  defp labeled_diagrams(path, diagrams) do
+    diagrams
+    |> Enum.with_index(1)
+    |> Enum.map(fn {mmd, idx} -> {"#{path}##{idx}", mmd} end)
   end
 
   defp run_livebook(path) do
@@ -89,7 +149,7 @@ defmodule Mix.Tasks.Choreo.TestLivebooks do
           [] ->
             content
             |> Livebook.extract_elixir_blocks()
-            |> Livebook.evaluate_blocks()
+            |> Livebook.evaluate_blocks_with_mermaid()
 
           deps ->
             Mix.shell().info("\n  skipping: requires #{Enum.join(deps, ", ")}")

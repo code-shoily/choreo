@@ -39,17 +39,33 @@ defmodule Choreo.Livebook do
     |> Enum.reverse()
   end
 
+  @mermaid_capture_key :choreo_livebook_mermaid_captures
+
   @doc """
   Evaluates the extracted Elixir blocks in a headless environment.
 
   * Strips `Mix.install([...])` calls (the host already has dependencies).
   * Redirects `Kino.*` calls to headless mocks.
-  * Replaces visual renderers with `Kernel.inspect` so they return plain values.
+  * Replaces visual renderers with headless capture helpers so they return plain values.
 
   Returns `:ok` on success or `{:error, exception, stacktrace}` on failure.
   """
   @spec evaluate_blocks([String.t()]) :: :ok | {:error, struct(), Exception.stacktrace()}
   def evaluate_blocks(blocks) do
+    case evaluate_blocks_with_mermaid(blocks) do
+      {:ok, _diagrams} -> :ok
+      {:error, _, _} = error -> error
+    end
+  end
+
+  @doc """
+  Like `evaluate_blocks/1`, but also returns all deduplicated Mermaid diagram
+  strings passed to `Choreo.Lab.Siren.new/1`, `Choreo.Lab.Sketch.new/1`, or
+  `Kino.Mermaid.new/1` during evaluation.
+  """
+  @spec evaluate_blocks_with_mermaid([String.t()]) ::
+          {:ok, [String.t()]} | {:error, struct(), Exception.stacktrace()}
+  def evaluate_blocks_with_mermaid(blocks) do
     code_to_eval = Enum.map_join(blocks, "\n", &prepare_block/1)
 
     env =
@@ -57,13 +73,169 @@ defmodule Choreo.Livebook do
       |> Map.put(:aliases, [{Kino, Choreo.Livebook.KinoMock} | __ENV__.aliases])
       |> Map.put(:requires, [Choreo.Livebook.KinoMock | __ENV__.requires])
 
-    Code.with_diagnostics(fn ->
-      Code.eval_string(code_to_eval, [], env)
-    end)
+    Process.put(@mermaid_capture_key, [])
 
-    :ok
-  rescue
-    exception -> {:error, exception, __STACKTRACE__}
+    try do
+      Code.with_diagnostics(fn ->
+        Code.eval_string(code_to_eval, [], env)
+      end)
+
+      diagrams =
+        @mermaid_capture_key
+        |> Process.get([])
+        |> Enum.reverse()
+        |> Enum.uniq()
+
+      {:ok, diagrams}
+    rescue
+      exception -> {:error, exception, __STACKTRACE__}
+    after
+      Process.delete(@mermaid_capture_key)
+    end
+  end
+
+  @doc false
+  def capture_mermaid(source, _opts \\ []) do
+    if is_binary(source) and source != "" do
+      case Process.get(@mermaid_capture_key) do
+        list when is_list(list) -> Process.put(@mermaid_capture_key, [source | list])
+        _ -> :ok
+      end
+    end
+
+    source
+  end
+
+  @doc false
+  @spec find_mmdc() :: String.t() | nil
+  def find_mmdc do
+    if System.get_env("CI") in [nil, "", "false", "0"] do
+      System.find_executable("mmdc")
+    else
+      nil
+    end
+  end
+
+  @mmdc_batch_size 40
+
+  @doc false
+  @spec validate_mermaid_with_cli([{String.t(), String.t()}], String.t()) ::
+          :ok | {:error, String.t()}
+  def validate_mermaid_with_cli([], _mmdc), do: :ok
+
+  def validate_mermaid_with_cli(diagrams, mmdc) do
+    tmp_dir = Path.join(System.tmp_dir!(), "choreo_mmdc_#{System.unique_integer([:positive])}")
+    File.mkdir_p!(tmp_dir)
+
+    try do
+      failures =
+        diagrams
+        |> Enum.chunk_every(@mmdc_batch_size)
+        |> Enum.flat_map(fn chunk ->
+          case run_mmdc_batch(mmdc, chunk, tmp_dir) do
+            {_out, 0} -> []
+            {_batch_out, _code} -> pinpoint_mmdc_failures(mmdc, chunk, tmp_dir)
+          end
+        end)
+
+      case failures do
+        [] -> :ok
+        _ -> {:error, format_mmdc_failures(failures)}
+      end
+    after
+      File.rm_rf!(tmp_dir)
+    end
+  end
+
+  defp run_mmdc_batch(mmdc, diagrams, tmp_dir) do
+    id = System.unique_integer([:positive])
+    input_md = Path.join(tmp_dir, "batch_#{id}.md")
+    output_md = Path.join(tmp_dir, "batch_#{id}_out.md")
+
+    md_content =
+      Enum.map_join(diagrams, "\n\n", fn {name, mmd} ->
+        "## #{name}\n\n```mermaid\n#{String.trim_trailing(mmd)}\n```"
+      end)
+
+    File.write!(input_md, md_content)
+    run_mmdc(mmdc, ["-i", input_md, "-o", output_md])
+  end
+
+  defp run_mmdc(mmdc, args) do
+    System.cmd(mmdc, args, stderr_to_stdout: true, env: puppeteer_env())
+  end
+
+  defp puppeteer_env do
+    case System.get_env("PUPPETEER_EXECUTABLE_PATH") do
+      path when is_binary(path) and path != "" ->
+        []
+
+      _ ->
+        case find_system_chrome() do
+          nil -> []
+          chrome -> [{"PUPPETEER_EXECUTABLE_PATH", chrome}]
+        end
+    end
+  end
+
+  defp find_system_chrome do
+    candidates = [
+      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      "/Applications/Chromium.app/Contents/MacOS/Chromium",
+      "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+      "/usr/bin/google-chrome",
+      "/usr/bin/chromium",
+      "/usr/bin/chromium-browser"
+    ]
+
+    Enum.find(candidates, &File.exists?/1)
+  end
+
+  defp pinpoint_mmdc_failures(mmdc, diagrams, tmp_dir) do
+    do_pinpoint_mmdc_failures(mmdc, diagrams, tmp_dir)
+  end
+
+  defp do_pinpoint_mmdc_failures(_mmdc, [], _tmp_dir), do: []
+
+  defp do_pinpoint_mmdc_failures(mmdc, [{name, mmd}], tmp_dir) do
+    safe_name = String.replace(name, ~r/[^a-zA-Z0-9_-]/, "_")
+    in_file = Path.join(tmp_dir, "#{safe_name}.mmd")
+    out_file = Path.join(tmp_dir, "#{safe_name}.svg")
+    File.write!(in_file, mmd)
+
+    case run_mmdc(mmdc, ["-i", in_file, "-o", out_file]) do
+      {_out, 0} -> []
+      {err, code} -> [{name, code, err, mmd}]
+    end
+  end
+
+  defp do_pinpoint_mmdc_failures(mmdc, diagrams, tmp_dir) do
+    {left, right} = Enum.split(diagrams, div(length(diagrams), 2))
+
+    Enum.flat_map([left, right], fn half ->
+      if batch_passes?(mmdc, half, tmp_dir) do
+        []
+      else
+        do_pinpoint_mmdc_failures(mmdc, half, tmp_dir)
+      end
+    end)
+  end
+
+  defp batch_passes?(mmdc, diagrams, tmp_dir) do
+    match?({_out, 0}, run_mmdc_batch(mmdc, diagrams, tmp_dir))
+  end
+
+  defp format_mmdc_failures(failures) do
+    Enum.map_join(failures, "\n---\n", fn {name, code, err, mmd} ->
+      """
+      Diagram: #{name} (exit #{code})
+      Error:
+      #{String.trim(err)}
+
+      Mermaid:
+      #{String.trim(mmd)}
+      """
+    end)
   end
 
   @doc """
@@ -150,7 +322,8 @@ defmodule Choreo.Livebook do
          {{:., _, [{:__aliases__, _, [:Choreo, :Lab, widget]}, :new]}, meta, args}
        )
        when widget in [:Siren, :Sketch] do
-    {{:., meta, [{:__aliases__, meta, [:Kernel]}, :inspect]}, meta, args}
+    {{:., meta, [{:__aliases__, meta, [:"Elixir", :Choreo, :Livebook]}, :capture_mermaid]}, meta,
+     args}
   end
 
   defp rewrite_headless_ast(other), do: other

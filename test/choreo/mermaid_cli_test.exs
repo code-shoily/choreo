@@ -21,6 +21,7 @@ defmodule Choreo.MermaidCLITest do
   alias Choreo.Domain
   alias Choreo.ERD
   alias Choreo.FSM
+  alias Choreo.Livebook
   alias Choreo.MindMap
   alias Choreo.Planner
   alias Choreo.Requirement
@@ -38,109 +39,37 @@ defmodule Choreo.MermaidCLITest do
     diagrams = sample_diagrams()
     assert Enum.all?(diagrams, fn {_name, mmd} -> is_binary(mmd) and mmd != "" end)
 
-    if mmdc = resolve_mmdc() do
-      verify_with_mmdc!(mmdc, diagrams)
+    if mmdc = Livebook.find_mmdc() do
+      assert_mmdc_ok!(diagrams, mmdc)
     end
   end
 
-  defp resolve_mmdc do
-    if System.get_env("CI") in [nil, "", "false", "0"] do
-      System.find_executable("mmdc")
-    else
-      nil
+  test "all Livebook Mermaid diagrams parse cleanly with mmdc" do
+    {diagrams, _io} =
+      ExUnit.CaptureIO.with_io(fn ->
+        Mix.Tasks.Choreo.TestLivebooks.collect_mermaid_diagrams()
+      end)
+
+    assert diagrams != []
+
+    if mmdc = Livebook.find_mmdc() do
+      assert_mmdc_ok!(diagrams, mmdc)
     end
   end
 
-  defp verify_with_mmdc!(mmdc, diagrams) do
-    tmp_dir = Path.join(System.tmp_dir!(), "choreo_mmdc_#{System.unique_integer([:positive])}")
-    File.mkdir_p!(tmp_dir)
+  defp assert_mmdc_ok!(diagrams, mmdc) do
+    case Livebook.validate_mermaid_with_cli(diagrams, mmdc) do
+      :ok ->
+        :ok
 
-    try do
-      input_md = Path.join(tmp_dir, "all.md")
-      output_md = Path.join(tmp_dir, "out.md")
+      {:error, report} ->
+        flunk("""
+        mmdc failed to render one or more Mermaid diagrams.
 
-      md_content =
-        Enum.map_join(diagrams, "\n\n", fn {name, mmd} ->
-          "## #{name}\n\n```mermaid\n#{String.trim_trailing(mmd)}\n```"
-        end)
-
-      File.write!(input_md, md_content)
-
-      case run_mmdc(mmdc, ["-i", input_md, "-o", output_md]) do
-        {_out, 0} ->
-          :ok
-
-        {batch_out, _code} ->
-          failures = pinpoint_failures(mmdc, diagrams, tmp_dir)
-
-          flunk("""
-          mmdc failed to render one or more Mermaid diagrams.
-
-          Failures:
-          #{format_failures(failures, batch_out)}
-          """)
-      end
-    after
-      File.rm_rf!(tmp_dir)
+        Failures:
+        #{report}
+        """)
     end
-  end
-
-  defp run_mmdc(mmdc, args) do
-    System.cmd(mmdc, args, stderr_to_stdout: true, env: puppeteer_env())
-  end
-
-  defp puppeteer_env do
-    case System.get_env("PUPPETEER_EXECUTABLE_PATH") do
-      path when is_binary(path) and path != "" ->
-        []
-
-      _ ->
-        case find_system_chrome() do
-          nil -> []
-          chrome -> [{"PUPPETEER_EXECUTABLE_PATH", chrome}]
-        end
-    end
-  end
-
-  defp find_system_chrome do
-    candidates = [
-      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-      "/Applications/Chromium.app/Contents/MacOS/Chromium",
-      "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
-      "/usr/bin/google-chrome",
-      "/usr/bin/chromium",
-      "/usr/bin/chromium-browser"
-    ]
-
-    Enum.find(candidates, &File.exists?/1)
-  end
-
-  defp pinpoint_failures(mmdc, diagrams, tmp_dir) do
-    Enum.flat_map(diagrams, fn {name, mmd} ->
-      in_file = Path.join(tmp_dir, "#{name}.mmd")
-      out_file = Path.join(tmp_dir, "#{name}.svg")
-      File.write!(in_file, mmd)
-
-      case run_mmdc(mmdc, ["-i", in_file, "-o", out_file]) do
-        {_out, 0} -> []
-        {err, code} -> [{name, code, err, mmd}]
-      end
-    end)
-  end
-
-  defp format_failures([], batch_out), do: batch_out
-
-  defp format_failures(failures, _batch_out) do
-    Enum.map_join(failures, "\n---\n", fn {name, code, err, mmd} ->
-      """
-      Diagram: #{name} (exit #{code})
-      Error:
-      #{String.trim(err)}
-
-      Mermaid:
-      #{String.trim(mmd)}
-      """
-    end)
   end
 
   defp sample_diagrams do

@@ -4,7 +4,7 @@
 
 ### Added
 
-- Optional local `:mermaid_cli` tests (`mix test --include mermaid_cli`) to validate rendered diagrams with `mmdc`.
+- Optional local Mermaid CLI validation (`mix test --include mermaid_cli` and `mix choreo.test_livebooks --validate-mermaid`) via `mmdc`.
 
 ### Fixed
 

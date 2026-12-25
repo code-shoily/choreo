@@ -27,7 +27,7 @@ defmodule Choreo.Livebook.KinoMock do
 
   defmodule Mermaid do
     @moduledoc false
-    def new(source), do: source
+    def new(source), do: Choreo.Livebook.capture_mermaid(source)
   end
 
   defmodule Text do
