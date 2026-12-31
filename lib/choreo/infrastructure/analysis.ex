@@ -201,6 +201,68 @@ defmodule Choreo.Infrastructure.Analysis do
     infra |> Infrastructure.to_choreo() |> Choreo.Analysis.isolated_nodes()
   end
 
+  @doc """
+  Returns shortest paths from `:internet` nodes to reachable private-subnet resources,
+  as `%{from: internet_id, to: private_id, path: [node_id]}` maps.
+  """
+  @spec public_entry_paths(Infrastructure.t() | Choreo.t()) :: [
+          %{from: Yog.node_id(), to: Yog.node_id(), path: [Yog.node_id()]}
+        ]
+  def public_entry_paths(%Choreo{} = system) do
+    system |> Infrastructure.from_choreo() |> public_entry_paths()
+  end
+
+  def public_entry_paths(%Infrastructure{} = infra) do
+    simple = Infrastructure.to_simple_graph(infra)
+    private_nodes = private_node_set(infra)
+
+    internet_nodes =
+      for {id, data} <- infra.graph.nodes, data[:node_type] == :internet, do: id
+
+    for src <- internet_nodes,
+        dst <- MapSet.to_list(private_nodes),
+        {:ok, path} <- [Yog.Pathfinding.Dijkstra.shortest_path(simple, src, dst)] do
+      %{from: src, to: dst, path: path.nodes}
+    end
+    |> Enum.sort_by(fn %{from: f, to: t} -> {to_string(f), to_string(t)} end)
+  end
+
+  @doc """
+  Returns articulation points (single points of failure) in the infrastructure topology.
+  """
+  @spec single_points_of_failure(Infrastructure.t() | Choreo.t()) :: [Yog.node_id()]
+  def single_points_of_failure(%Choreo{} = system) do
+    Choreo.Analysis.cut_vertices(system)
+  end
+
+  def single_points_of_failure(%Infrastructure{} = infra) do
+    Choreo.Analysis.cut_vertices(infra)
+  end
+
+  @doc """
+  Returns all upstream nodes that transitively depend on `target_id`
+  (elements impacted if `target_id` fails).
+  """
+  @spec blast_radius(Infrastructure.t() | Choreo.t(), Yog.node_id()) :: [Yog.node_id()]
+  def blast_radius(%Choreo{} = system, target_id) do
+    system |> Infrastructure.from_choreo() |> blast_radius(target_id)
+  end
+
+  def blast_radius(%Infrastructure{} = infra, target_id) do
+    simple = Infrastructure.to_simple_graph(infra)
+
+    if Yog.has_node?(simple, target_id) do
+      simple
+      |> Yog.transpose()
+      |> Choreo.Internal.bfs_reachable([target_id])
+      |> MapSet.delete(target_id)
+      |> MapSet.to_list()
+      |> Enum.sort_by(&to_string/1)
+    else
+      []
+    end
+  end
+
   # ============================================================================
   # Rule 1 — direct internet to private subnet
   # ============================================================================

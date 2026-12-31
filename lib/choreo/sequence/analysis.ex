@@ -168,6 +168,106 @@ defmodule Choreo.Sequence.Analysis do
     end
   end
 
+  @doc """
+  Returns a map of `%{participant => %{sent: n, received: m, total: n + m}}`.
+  """
+  @spec message_counts(Sequence.t()) :: %{
+          atom() => %{
+            sent: non_neg_integer(),
+            received: non_neg_integer(),
+            total: non_neg_integer()
+          }
+        }
+  def message_counts(%Sequence{} = seq) do
+    base =
+      Map.new(Sequence.participants(seq), fn p ->
+        {p, %{sent: 0, received: 0, total: 0}}
+      end)
+
+    Enum.reduce(Sequence.messages(seq), base, fn msg, acc ->
+      acc
+      |> increment_count(msg[:from], :sent)
+      |> increment_count(msg[:to], :received)
+    end)
+  end
+
+  @doc """
+  Returns participants ranked by total message volume (`[{participant, total}]`),
+  highest first.
+  """
+  @spec chattiest_participants(Sequence.t()) :: [{atom(), non_neg_integer()}]
+  def chattiest_participants(%Sequence{} = seq) do
+    seq
+    |> message_counts()
+    |> Enum.map(fn {p, %{total: total}} -> {p, total} end)
+    |> Enum.sort_by(fn {p, total} -> {-total, Atom.to_string(p)} end)
+  end
+
+  @doc """
+  Computes the maximum nested activation depth across the timeline.
+  """
+  @spec sync_call_depth(Sequence.t()) :: non_neg_integer()
+  def sync_call_depth(%Sequence{events: events}) do
+    events
+    |> Enum.reverse()
+    |> Enum.filter(&(&1.type == :activation))
+    |> Enum.reduce({0, 0}, fn ev, {curr, max_depth} ->
+      next = if ev.action == :activate, do: curr + 1, else: max(curr - 1, 0)
+      {next, max(max_depth, next)}
+    end)
+    |> elem(1)
+  end
+
+  @doc """
+  Counts complete back-and-forth round trips between participants `a` and `b`.
+  """
+  @spec round_trips(Sequence.t(), atom(), atom()) :: non_neg_integer()
+  def round_trips(%Sequence{} = seq, a, b) do
+    {ab, ba} =
+      Enum.reduce(Sequence.messages(seq), {0, 0}, fn msg, {ab, ba} ->
+        cond do
+          msg[:from] == a and msg[:to] == b -> {ab + 1, ba}
+          msg[:from] == b and msg[:to] == a -> {ab, ba + 1}
+          true -> {ab, ba}
+        end
+      end)
+
+    min(ab, ba)
+  end
+
+  @doc """
+  Returns the ratio (`0.0` to `1.0`) of `:async` messages among all non-return messages.
+  """
+  @spec async_ratio(Sequence.t()) :: float()
+  def async_ratio(%Sequence{} = seq) do
+    non_returns =
+      seq
+      |> Sequence.messages()
+      |> Enum.reject(&(&1[:type] == :return))
+
+    case length(non_returns) do
+      0 ->
+        0.0
+
+      total ->
+        async_count = Enum.count(non_returns, &(&1[:type] == :async))
+        Float.round(async_count / total, 4)
+    end
+  end
+
+  defp increment_count(acc, nil, _field), do: acc
+
+  defp increment_count(acc, participant, field) do
+    Map.update(acc, participant, default_count(field), fn counts ->
+      counts
+      |> Map.update!(field, &(&1 + 1))
+      |> Map.update!(:total, &(&1 + 1))
+    end)
+  end
+
+  defp default_count(:sent), do: %{sent: 1, received: 0, total: 1}
+  defp default_count(:received), do: %{sent: 0, received: 1, total: 1}
+
   defp note_participants({:over, id}), do: [id]
   defp note_participants({:left, id}), do: [id]
   defp note_participants({:right, id}), do: [id]

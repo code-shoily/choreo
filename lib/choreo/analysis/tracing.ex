@@ -145,6 +145,79 @@ defmodule Choreo.Analysis.Tracing do
     end
   end
 
+  @doc """
+  Returns all nodes that `source_id` transitively traces to (depends on / reads / writes / triggers).
+  """
+  @spec upstream_sources(Choreo.t(), Yog.node_id()) :: [Yog.node_id()]
+  def upstream_sources(%Choreo{} = system, source_id) do
+    trace_graph = build_trace_only_graph(system)
+
+    if Yog.has_node?(trace_graph, source_id) do
+      trace_graph
+      |> Choreo.Internal.bfs_reachable([source_id])
+      |> MapSet.delete(source_id)
+      |> MapSet.to_list()
+      |> Enum.sort_by(&to_string/1)
+    else
+      []
+    end
+  end
+
+  @doc """
+  Returns node IDs that do not participate in any cross-diagram `:trace` edge.
+  """
+  @spec untraced_nodes(Choreo.t()) :: [Yog.node_id()]
+  def untraced_nodes(%Choreo{} = system) do
+    traced =
+      Enum.reduce(system.graph.edges, MapSet.new(), fn {edge_id, {src, dst, _w}}, acc ->
+        case Map.get(system.edge_meta, edge_id) do
+          %{edge_type: :trace} -> acc |> MapSet.put(src) |> MapSet.put(dst)
+          _ -> acc
+        end
+      end)
+
+    system.graph.nodes
+    |> Map.keys()
+    |> Enum.reject(&MapSet.member?(traced, &1))
+    |> Enum.sort_by(&to_string/1)
+  end
+
+  @doc """
+  Summarizes cross-cluster semantic trace links grouped by `{from_cluster, to_cluster, type}`.
+  """
+  @spec trace_matrix(Choreo.t()) :: [
+          %{
+            from_cluster: String.t() | nil,
+            to_cluster: String.t() | nil,
+            type: atom(),
+            count: pos_integer()
+          }
+        ]
+  def trace_matrix(%Choreo{} = system) do
+    system.graph.edges
+    |> Enum.reduce(%{}, fn {edge_id, {src, dst, _w}}, acc ->
+      case Map.get(system.edge_meta, edge_id) do
+        %{edge_type: :trace} = meta ->
+          from_c = clean_cluster(get_in(system.graph.nodes, [src, :cluster]))
+          to_c = clean_cluster(get_in(system.graph.nodes, [dst, :cluster]))
+          type = meta[:type] || :trace
+          Map.update(acc, {from_c, to_c, type}, 1, &(&1 + 1))
+
+        _ ->
+          acc
+      end
+    end)
+    |> Enum.map(fn {{from_c, to_c, type}, count} ->
+      %{from_cluster: from_c, to_cluster: to_c, type: type, count: count}
+    end)
+    |> Enum.sort_by(fn %{from_cluster: f, to_cluster: t, type: ty} ->
+      {to_string(f), to_string(t), to_string(ty)}
+    end)
+  end
+
+  defp clean_cluster(nil), do: nil
+  defp clean_cluster(name), do: String.replace_prefix(to_string(name), "cluster_", "")
+
   defp build_trace_only_graph(system) do
     simple = Yog.new(:directed)
 

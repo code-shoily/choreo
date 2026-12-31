@@ -104,6 +104,119 @@ defmodule Choreo.Domain.Analysis do
     """ <> rows
   end
 
+  @doc """
+  Returns `:command` node IDs that do not target any `:aggregate` or `:workflow`.
+  """
+  @spec unhandled_commands(Domain.t()) :: [Yog.node_id()]
+  def unhandled_commands(%Domain{} = domain) do
+    nodes = Domain.nodes(domain)
+    {_inc, outgoing} = build_adjacency_maps(Domain.edges(domain))
+
+    for {id, %{type: :command}} <- nodes,
+        targets = Map.get(outgoing, id, []),
+        not Enum.any?(targets, &(get_in(nodes, [&1, :type]) in [:aggregate, :workflow])) do
+      id
+    end
+    |> Enum.sort_by(&to_string/1)
+  end
+
+  @doc """
+  Returns `:event` node IDs that do not trigger any `:policy`, `:read_model`, or `:actor`.
+  """
+  @spec unconsumed_events(Domain.t()) :: [Yog.node_id()]
+  def unconsumed_events(%Domain{} = domain) do
+    nodes = Domain.nodes(domain)
+    {_inc, outgoing} = build_adjacency_maps(Domain.edges(domain))
+
+    for {id, %{type: :event}} <- nodes,
+        effects = Map.get(outgoing, id, []),
+        not Enum.any?(effects, &(get_in(nodes, [&1, :type]) in [:policy, :read_model, :actor])) do
+      id
+    end
+    |> Enum.sort_by(&to_string/1)
+  end
+
+  @doc """
+  Returns `:aggregate` node IDs that receive no incoming `:command`.
+  """
+  @spec orphan_aggregates(Domain.t()) :: [Yog.node_id()]
+  def orphan_aggregates(%Domain{} = domain) do
+    nodes = Domain.nodes(domain)
+    {incoming, _out} = build_adjacency_maps(Domain.edges(domain))
+
+    for {id, %{type: :aggregate}} <- nodes,
+        causes = Map.get(incoming, id, []),
+        not Enum.any?(causes, &(get_in(nodes, [&1, :type]) == :command)) do
+      id
+    end
+    |> Enum.sort_by(&to_string/1)
+  end
+
+  @doc """
+  Returns cross-bounded-context coupling pairs grouped by `{from_context, to_context}`.
+  """
+  @spec context_coupling(Domain.t()) :: [
+          %{
+            from_context: String.t(),
+            to_context: String.t(),
+            count: pos_integer(),
+            edges: [{Yog.node_id(), Yog.node_id()}]
+          }
+        ]
+  def context_coupling(%Domain{} = domain) do
+    nodes = Domain.nodes(domain)
+
+    domain
+    |> Domain.edges()
+    |> Enum.reduce(%{}, fn {from, to, _w}, acc ->
+      ctx_from = context_name(nodes, from)
+      ctx_to = context_name(nodes, to)
+
+      if not is_nil(ctx_from) and not is_nil(ctx_to) and ctx_from != ctx_to do
+        Map.update(acc, {ctx_from, ctx_to}, [{from, to}], &[{from, to} | &1])
+      else
+        acc
+      end
+    end)
+    |> Enum.map(fn {{from_ctx, to_ctx}, edges} ->
+      uniq_edges = Enum.uniq(edges) |> Enum.sort()
+      %{from_context: from_ctx, to_context: to_ctx, count: length(uniq_edges), edges: uniq_edges}
+    end)
+    |> Enum.sort_by(fn %{count: c, from_context: f, to_context: t} -> {-c, f, t} end)
+  end
+
+  @doc """
+  Traces the transitive Event Storming chain starting from `start_id`.
+  """
+  @spec event_chain(Domain.t(), Yog.node_id()) :: [Yog.node_id()]
+  def event_chain(%Domain{} = domain, start_id) do
+    if Map.has_key?(domain.graph.nodes, start_id) do
+      {_inc, outgoing} = build_adjacency_maps(Domain.edges(domain))
+      bfs_chain([start_id], MapSet.new([start_id]), [], outgoing)
+    else
+      []
+    end
+  end
+
+  defp context_name(nodes, id) do
+    case get_in(nodes, [id, :cluster]) do
+      nil -> nil
+      cluster -> String.replace_prefix(cluster, "cluster_", "")
+    end
+  end
+
+  defp bfs_chain([], _visited, acc, _outgoing), do: Enum.reverse(acc)
+
+  defp bfs_chain([curr | rest], visited, acc, outgoing) do
+    next =
+      outgoing
+      |> Map.get(curr, [])
+      |> Enum.reject(&MapSet.member?(visited, &1))
+      |> Enum.uniq()
+
+    bfs_chain(rest ++ next, MapSet.union(visited, MapSet.new(next)), [curr | acc], outgoing)
+  end
+
   # ============================================================================
   # Internal Rules
   # ============================================================================

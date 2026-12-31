@@ -190,6 +190,116 @@ defmodule Choreo.C4.Analysis do
   end
 
   @doc """
+  Returns datastores accessed by two or more distinct callers (a common
+  microservices coupling anti-pattern).
+  """
+  @spec shared_datastores(C4.t()) :: [%{datastore: Yog.node_id(), callers: [Yog.node_id()]}]
+  def shared_datastores(%C4{} = c4) do
+    callers_by_target =
+      c4.graph.edges
+      |> Map.values()
+      |> Enum.reduce(%{}, fn {from, to, _w}, acc ->
+        Map.update(acc, to, MapSet.new([from]), &MapSet.put(&1, from))
+      end)
+
+    for {id, data} <- c4.graph.nodes,
+        datastore_node?(data),
+        callers = Map.get(callers_by_target, id, MapSet.new()),
+        MapSet.size(callers) >= 2 do
+      %{datastore: id, callers: callers |> MapSet.to_list() |> Enum.sort_by(&to_string/1)}
+    end
+    |> Enum.sort_by(&to_string(&1.datastore))
+  end
+
+  @doc """
+  Returns outbound relationships targeting external software systems (`scope: :out`).
+  """
+  @spec external_dependencies(C4.t()) :: [
+          %{
+            from: Yog.node_id(),
+            to: Yog.node_id(),
+            label: String.t() | nil,
+            technology: String.t() | nil
+          }
+        ]
+  def external_dependencies(%C4{} = c4) do
+    for {from, to, _w, meta} <- C4.edges_with_meta(c4),
+        target = Map.get(c4.graph.nodes, to, %{}),
+        target[:node_type] == :software_system and target[:scope] == :out do
+      %{from: from, to: to, label: meta[:label], technology: meta[:technology]}
+    end
+    |> Enum.sort_by(fn %{from: f, to: t} -> {to_string(f), to_string(t)} end)
+  end
+
+  @doc """
+  Returns all upstream nodes that transitively depend on `target_id`
+  (i.e. elements impacted if `target_id` fails).
+  """
+  @spec blast_radius(C4.t(), Yog.node_id()) :: [Yog.node_id()]
+  def blast_radius(%C4{} = c4, target_id) do
+    simple = C4.to_graph(c4) |> Yog.Multi.to_simple_graph()
+
+    if Yog.has_node?(simple, target_id) do
+      simple
+      |> Yog.transpose()
+      |> Choreo.Internal.bfs_reachable([target_id])
+      |> MapSet.delete(target_id)
+      |> MapSet.to_list()
+      |> Enum.sort_by(&to_string/1)
+    else
+      []
+    end
+  end
+
+  @doc """
+  Groups nodes by their `:technology` label for tech-stack audits.
+  """
+  @spec technology_inventory(C4.t()) :: %{String.t() => [Yog.node_id()]}
+  def technology_inventory(%C4{} = c4) do
+    c4.graph.nodes
+    |> Enum.reduce(%{}, fn {id, data}, acc ->
+      case data[:technology] do
+        tech when is_binary(tech) and tech != "" ->
+          Map.update(acc, tech, [id], &[id | &1])
+
+        _ ->
+          acc
+      end
+    end)
+    |> Map.new(fn {tech, ids} -> {tech, Enum.sort_by(ids, &to_string/1)} end)
+  end
+
+  @doc """
+  Returns relationships crossing between two different root software systems.
+  """
+  @spec cross_system_coupling(C4.t()) :: [{Yog.node_id(), Yog.node_id(), map()}]
+  def cross_system_coupling(%C4{} = c4) do
+    for {from, to, _w, meta} <- C4.edges_with_meta(c4),
+        sys_from = root_system(c4.graph.nodes, from),
+        sys_to = root_system(c4.graph.nodes, to),
+        not is_nil(sys_from) and not is_nil(sys_to) and sys_from != sys_to do
+      {from, to, meta}
+    end
+  end
+
+  @datastore_regex ~r/(postgres|mysql|sqlite|mongo|redis|dynamo|oracle|sql|database|\bdb\b|store|cache|s3|kafka|elastic)/i
+
+  defp datastore_node?(data) do
+    data[:shape] == :cylinder or
+      Regex.match?(@datastore_regex, to_string(data[:technology] || "")) or
+      Regex.match?(@datastore_regex, to_string(data[:label] || ""))
+  end
+
+  defp root_system(nodes, id) do
+    case Map.get(nodes, id) do
+      %{node_type: :software_system} -> id
+      %{parent: nil} -> nil
+      %{parent: parent_id} -> root_system(nodes, parent_id)
+      _ -> nil
+    end
+  end
+
+  @doc """
   Validates a C4 model and returns a list of issues.
 
   Checks for:

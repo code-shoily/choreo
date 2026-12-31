@@ -623,6 +623,15 @@ defmodule Choreo.C4 do
   end
 
   @doc """
+  Converts the C4 multigraph to a simple `Yog.Graph` for generic `Choreo.Analysis`
+  functions such as `cut_vertices/1`, `centrality/2`, and `heatmap/2`.
+  """
+  @spec to_simple_graph(t(), keyword()) :: Yog.Graph.t()
+  def to_simple_graph(%__MODULE__{graph: graph}, _opts \\ []) do
+    Yog.Multi.to_simple_graph(graph)
+  end
+
+  @doc """
   Renders the C4 model to Mermaid.js flowchart syntax.
 
   ## Options
