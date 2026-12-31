@@ -4,10 +4,10 @@
 
 ### Added
 
-- `Choreo.IAM` (`Choreo.IAM.Analysis`, Mermaid/DOT renderers, `Choreo.Lab.DSL.IAM`, walkthrough Livebook) for IAM/RBAC permission graphs, effective access, privilege escalation paths, blast radius, and SoD analysis.
-- `Choreo.K8s` (`Choreo.K8s.Analysis`, Mermaid/DOT renderers, `Choreo.Lab.DSL.K8s`, walkthrough Livebook) for Kubernetes topologies, dangling ingress/service checks, single-replica SPOFs, exposed secrets, and NetworkPolicy coverage.
-- `Choreo.Sankey` (`Choreo.Sankey.Analysis`, native `sankey-beta`/flowchart Mermaid & proportional-penwidth DOT renderers, `Choreo.Lab.DSL.Sankey`, walkthrough Livebook) for quantitative flow networks, conservation checks, sink attribution, and dominant paths.
-- Enriched analyzers: `Choreo.Domain.Analysis` (`unhandled_commands`, `unconsumed_events`, `orphan_aggregates`, `context_coupling`, `event_chain`), `Choreo.C4.Analysis` (`shared_datastores`, `external_dependencies`, `blast_radius`, `technology_inventory`, `cross_system_coupling`, plus `C4.to_simple_graph/2`), `Choreo.Sequence.Analysis` (`message_counts`, `chattiest_participants`, `sync_call_depth`, `round_trips`, `async_ratio`), `Choreo.Infrastructure.Analysis` (`public_entry_paths`, `single_points_of_failure`, `blast_radius`), and `Choreo.Analysis.Tracing` (`upstream_sources`, `untraced_nodes`, `trace_matrix`).
+- `Choreo.IAM`: IAM/RBAC permission-graph preset with escalation/access/SoD analysis, Mermaid/DOT renderers, Lab DSL, and Livebook.
+- `Choreo.K8s`: Kubernetes topology preset with dangling-route/SPOF/secret/NetworkPolicy analysis, Mermaid/DOT renderers, Lab DSL, and Livebook.
+- `Choreo.Sankey`: Quantitative flow-network preset with conservation/share/dominant-path analysis, `sankey-beta`/DOT renderers, Lab DSL, and Livebook.
+- Enriched analyzers for `Domain`, `C4` (plus `C4.to_simple_graph/2`), `Sequence`, `Infrastructure`, and `Analysis.Tracing`.
 
 ## [0.14.2] - 2026-12-25
 
