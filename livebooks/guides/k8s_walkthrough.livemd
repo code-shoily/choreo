@@ -1,0 +1,95 @@
+# Kubernetes Cluster Topologies with Choreo.K8s
+
+```elixir
+Mix.install([
+  # {:choreo, "~> 0.14.2"},
+  {:choreo, path: Path.expand("../..", __DIR__), force: true},
+  {:kino_vizjs, "~> 0.9.0"}
+])
+```
+
+## Setup
+
+```elixir
+alias Choreo.K8s
+alias Choreo.K8s.Analysis
+alias Choreo.View
+require Choreo.Lab.DSL.K8s, as: K8sDSL
+```
+
+## Modeling a Multi-Namespace Cluster
+
+Model ingresses, services, deployments, stateful sets, secrets, PVCs,
+HPAs, service accounts, and network policies across namespaces.
+
+```elixir
+k8s =
+  K8sDSL.k8s do
+    namespace "edge" do
+      web_ing = ingress("api.example.com", tls: true)
+    end
+
+    namespace "prod" do
+      api_svc = service("api-svc", port: 4000)
+      api = deployment("api", replicas: 3)
+      pg = stateful_set("postgres", replicas: 1)
+      db_creds = secret("db-creds")
+      pg_data = pvc("pg-data", storage: "100Gi")
+      api_sa = service_account("api-sa")
+      api_hpa = hpa("api-hpa", min_replicas: 3, max_replicas: 12)
+      api_netpol = network_policy("api-netpol")
+    end
+
+    web_ing ~> api_svc |> routes("/api")
+    api_svc ~> api |> selects()
+    api ~> db_creds |> mounts("/etc/secrets")
+    api ~> api_sa |> uses_sa()
+    api_hpa ~> api |> scales()
+    api_netpol ~> api |> protects()
+    api ~> pg |> calls(":5432")
+    pg ~> pg_data |> mounts("/var/lib/postgresql/data")
+  end
+```
+
+## Static Cluster & Security Analysis
+
+Spot single-replica SPOFs, externally exposed secrets, unprotected workloads,
+and cross-namespace traffic.
+
+```elixir
+spofs = Analysis.single_replica_workloads(k8s)
+IO.inspect(spofs, label: "Single-replica SPOFs")
+IO.inspect(Analysis.exposed_workloads(k8s), label: "Exposed workloads")
+IO.inspect(Analysis.exposed_secrets(k8s), label: "Exposed secrets")
+IO.inspect(Analysis.unprotected_workloads(k8s), label: "Missing NetworkPolicy")
+IO.inspect(Analysis.cross_namespace_traffic(k8s), label: "Cross-namespace traffic")
+```
+
+## Visualizing the Cluster (Highlighting SPOFs)
+
+```elixir
+mermaid = K8s.to_mermaid(k8s, highlighted_nodes: spofs)
+dot = K8s.to_dot(k8s, highlighted_nodes: spofs)
+
+Kino.Layout.tabs(
+  Siren: Choreo.Lab.Siren.new(mermaid),
+  Graphviz: Kino.VizJS.render(dot, height: 420),
+  Sketch: Choreo.Lab.Sketch.new(mermaid)
+)
+```
+
+## Semantic Zoom
+
+Zoom out to level `0` for the high-level ingress/service/workload topology.
+
+```elixir
+overview = View.zoom(k8s, level: 0)
+mermaid = K8s.to_mermaid(overview)
+dot = K8s.to_dot(overview)
+
+Kino.Layout.tabs(
+  Siren: Choreo.Lab.Siren.new(mermaid),
+  Graphviz: Kino.VizJS.render(dot, height: 340),
+  Sketch: Choreo.Lab.Sketch.new(mermaid)
+)
+```

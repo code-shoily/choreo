@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- `Choreo.IAM` (`Choreo.IAM.Analysis`, Mermaid/DOT renderers, `Choreo.Lab.DSL.IAM`, walkthrough Livebook) for IAM/RBAC permission graphs, effective access, privilege escalation paths, blast radius, and SoD analysis.
+- `Choreo.K8s` (`Choreo.K8s.Analysis`, Mermaid/DOT renderers, `Choreo.Lab.DSL.K8s`, walkthrough Livebook) for Kubernetes topologies, dangling ingress/service checks, single-replica SPOFs, exposed secrets, and NetworkPolicy coverage.
+
 ## [0.14.2] - 2026-12-25
 
 ### Added

@@ -1,0 +1,100 @@
+# IAM & RBAC Permission Graphs with Choreo.IAM
+
+```elixir
+Mix.install([
+  # {:choreo, "~> 0.14.2"},
+  {:choreo, path: Path.expand("../..", __DIR__), force: true},
+  {:kino_vizjs, "~> 0.9.0"}
+])
+```
+
+## Setup
+
+```elixir
+alias Choreo.IAM
+alias Choreo.IAM.Analysis
+alias Choreo.View
+require Choreo.Lab.DSL.IAM, as: IAMDSL
+```
+
+## Modeling an Account & Role Graph
+
+Model principals, groups, assumable roles, policies, and protected resources
+across account boundaries, including administrative `:can_manage` vectors.
+
+```elixir
+iam =
+  IAMDSL.iam do
+    account "CI Account" do
+      alice = user("Alice")
+      ci_bot = service_account("GitHub Actions")
+      devs = group("Developers")
+    end
+
+    account "Production AWS" do
+      ci_role = role("CI Deployer")
+      prod_admin = role("Prod Admin", privileged: true)
+      read_logs = policy("ReadLogs", actions: ["logs:Get*"])
+      logs = resource("App Logs", sensitivity: :internal)
+      secrets = resource("Prod Secrets", sensitivity: :restricted)
+    end
+
+    alice ~> devs |> member_of()
+    devs ~> read_logs |> attaches()
+    read_logs ~> logs |> allows("logs:Get*")
+    ci_bot ~> ci_role |> assumes()
+    ci_role ~> prod_admin |> can_manage("iam:PassRole")
+    prod_admin ~> secrets |> allows("secretsmanager:GetSecretValue")
+  end
+```
+
+## Static Security Analysis
+
+Detect effective access, privilege-escalation paths, blast radius, and
+cross-boundary role assumptions statically.
+
+```elixir
+escalations = Analysis.privilege_escalation_paths(iam)
+IO.inspect(escalations, label: "Privilege escalation paths")
+
+IO.inspect(Analysis.effective_access(iam, :alice), label: "Alice effective access")
+IO.inspect(Analysis.blast_radius(iam, :ci_bot), label: "CI bot blast radius")
+IO.inspect(Analysis.cross_boundary_assumptions(iam), label: "Cross-boundary assumptions")
+```
+
+## Visualizing the Escalation Path
+
+Highlight the escalation path right on the rendered diagram.
+
+```elixir
+hl_nodes =
+  case escalations do
+    [%{path: path} | _] -> path
+    _ -> []
+  end
+
+mermaid = IAM.to_mermaid(iam, highlighted_nodes: hl_nodes)
+dot = IAM.to_dot(iam, highlighted_nodes: hl_nodes)
+
+Kino.Layout.tabs(
+  Siren: Choreo.Lab.Siren.new(mermaid),
+  Graphviz: Kino.VizJS.render(dot, height: 420),
+  Sketch: Choreo.Lab.Sketch.new(mermaid)
+)
+```
+
+## Semantic Zoom
+
+Zoom out to level `0` to see only principals and resources.
+
+```elixir
+overview = View.zoom(iam, level: 0)
+mermaid = IAM.to_mermaid(overview)
+dot = IAM.to_dot(overview)
+
+Kino.Layout.tabs(
+  Siren: Choreo.Lab.Siren.new(mermaid),
+  Graphviz: Kino.VizJS.render(dot, height: 340),
+  Sketch: Choreo.Lab.Sketch.new(mermaid)
+)
+```

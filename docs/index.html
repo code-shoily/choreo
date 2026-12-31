@@ -1353,7 +1353,7 @@
                     <span>&middot;</span>
                     <a href="#operations">Graph Operations</a>
                     <span>&middot;</span>
-                    <a href="#types">All 15 DSLs</a>
+                    <a href="#types">All 17 DSLs</a>
                 </div>
 
                 <!-- Teaser Preview -->
@@ -1557,6 +1557,16 @@ graph TD
                                 <td><span class="artifact-chip">Domain</span></td>
                                 <td><code>actor</code>, <code>command</code>, <code>aggregate</code>, <code>event</code> · <code>handles</code>, <code>emits</code></td>
                             </tr>
+                            <tr>
+                                <td>Who can reach sensitive resources or escalate privileges across accounts?</td>
+                                <td><span class="artifact-chip">IAM</span></td>
+                                <td><code>user</code>, <code>service_account</code>, <code>role</code>, <code>resource</code> · <code>assumes</code>, <code>can_manage</code>, <code>allows</code></td>
+                            </tr>
+                            <tr>
+                                <td>How are Kubernetes ingresses, services, workloads, secrets, and policies wired?</td>
+                                <td><span class="artifact-chip">K8s</span></td>
+                                <td><code>ingress</code>, <code>service</code>, <code>deployment</code>, <code>secret</code> · <code>routes</code>, <code>selects</code>, <code>mounts</code></td>
+                            </tr>
                         </tbody>
                     </table>
                 </div>
@@ -1596,7 +1606,7 @@ graph TD
                 </div>
 
                 <div class="showcase-category-filters" aria-label="Filter diagrams by category">
-                    <button type="button" class="category-filter active" onclick="filterShowcaseCategory('all', this)">All (15)</button>
+                    <button type="button" class="category-filter active" onclick="filterShowcaseCategory('all', this)">All (17)</button>
                     <button type="button" class="category-filter" onclick="filterShowcaseCategory('architecture', this)">Architecture</button>
                     <button type="button" class="category-filter" onclick="filterShowcaseCategory('processes', this)">Processes &amp; Behavior</button>
                     <button type="button" class="category-filter" onclick="filterShowcaseCategory('data', this)">Data &amp; Domain</button>
@@ -1617,6 +1627,20 @@ graph TD
                         onclick="switchTab('infra', this)"
                     >
                         Infrastructure
+                    </button>
+                    <button
+                        class="tab-btn"
+                        data-category="architecture"
+                        onclick="switchTab('k8s', this)"
+                    >
+                        Kubernetes
+                    </button>
+                    <button
+                        class="tab-btn"
+                        data-category="quality"
+                        onclick="switchTab('iam', this)"
+                    >
+                        IAM / RBAC
                     </button>
                     <button
                         class="tab-btn"
@@ -2312,6 +2336,76 @@ Requirement.Analysis.coverage(reqs)</code></pre>
                         <div
                             class="showcase-diagram-block"
                             id="diag-requirement"
+                        ></div>
+                    </div>
+                </div>
+
+                <!-- IAM -->
+                <div id="showcase-iam" class="showcase-content">
+                    <div class="showcase-panel">
+                        <div class="showcase-panel-header">
+                            <div class="dot dot-red"></div>
+                            <div class="dot dot-amber"></div>
+                            <div class="dot dot-green"></div>
+                            <span class="panel-filename">prod_iam.exs</span>
+                        </div>
+                        <div class="showcase-code-block">
+                            <pre
+                                class="language-elixir"
+                            ><code class="language-elixir">alias Choreo.IAM
+
+iam =
+  IAM.new()
+  |> IAM.add_boundary("prod", label: "Production AWS")
+  |> IAM.add_service_account(:ci_bot, label: "GitHub Actions")
+  |> IAM.add_role(:ci_role, label: "CI Deployer", boundary: "prod")
+  |> IAM.add_role(:prod_admin, label: "Prod Admin", privileged: true, boundary: "prod")
+  |> IAM.add_resource(:secrets, label: "Prod Secrets", sensitivity: :restricted, boundary: "prod")
+  |> IAM.assumes(:ci_bot, :ci_role)
+  |> IAM.can_manage(:ci_role, :prod_admin, via: "iam:PassRole")
+  |> IAM.allows(:prod_admin, :secrets, actions: ["secretsmanager:GetSecretValue"])
+
+IAM.Analysis.privilege_escalation_paths(iam)</code></pre>
+                        </div>
+                        <div
+                            class="showcase-diagram-block"
+                            id="diag-iam"
+                        ></div>
+                    </div>
+                </div>
+
+                <!-- Kubernetes -->
+                <div id="showcase-k8s" class="showcase-content">
+                    <div class="showcase-panel">
+                        <div class="showcase-panel-header">
+                            <div class="dot dot-red"></div>
+                            <div class="dot dot-amber"></div>
+                            <div class="dot dot-green"></div>
+                            <span class="panel-filename">prod_cluster.exs</span>
+                        </div>
+                        <div class="showcase-code-block">
+                            <pre
+                                class="language-elixir"
+                            ><code class="language-elixir">alias Choreo.K8s
+
+k8s =
+  K8s.new()
+  |> K8s.add_namespace("prod", label: "ns: prod")
+  |> K8s.add_ingress(:ing, label: "api.example.com", namespace: "prod", tls: true)
+  |> K8s.add_service(:svc, label: "api-svc", namespace: "prod", port: 4000)
+  |> K8s.add_deployment(:api, label: "api", namespace: "prod", replicas: 3)
+  |> K8s.add_stateful_set(:pg, label: "postgres", namespace: "prod", replicas: 1)
+  |> K8s.add_secret(:creds, label: "db-creds", namespace: "prod")
+  |> K8s.routes(:ing, :svc, path: "/api")
+  |> K8s.selects(:svc, :api)
+  |> K8s.mounts(:api, :creds, mount_path: "/etc/secrets")
+  |> K8s.calls(:api, :pg, port: 5432)
+
+K8s.Analysis.single_replica_workloads(k8s)</code></pre>
+                        </div>
+                        <div
+                            class="showcase-diagram-block"
+                            id="diag-k8s"
                         ></div>
                     </div>
                 </div>
@@ -3170,6 +3264,28 @@ MindMap.to_mermaid(overview)</code></pre>
                                 </td>
                             </tr>
                             <tr>
+                                <td>
+                                    <span class="artifact-chip">IAM / RBAC</span>
+                                </td>
+                                <td>Identity &amp; Access</td>
+                                <td>
+                                    Who can access restricted secrets? Are there
+                                    privilege-escalation paths, SoD conflicts,
+                                    or cross-account role assumptions?
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <span class="artifact-chip">Kubernetes</span>
+                                </td>
+                                <td>Cluster Topology</td>
+                                <td>
+                                    Which services/ingresses are dangling? Where
+                                    are single-replica SPOFs, exposed secrets,
+                                    or workloads missing NetworkPolicies?
+                                </td>
+                            </tr>
+                            <tr>
                                 <td><span class="artifact-chip">FSM</span></td>
                                 <td>State Transitions</td>
                                 <td>
@@ -3402,6 +3518,46 @@ MindMap.to_mermaid(overview)</code></pre>
                         <div class="card-tags">
                             <span class="card-tag">Choreo.Infrastructure</span>
                             <span class="card-tag">Cloud</span>
+                        </div>
+                    </a>
+
+                    <a
+                        href="https://hexdocs.pm/choreo/Choreo.IAM.html"
+                        target="_blank"
+                        class="card-type"
+                    >
+                        <div class="card-category">
+                            Security &amp; Governance
+                        </div>
+                        <h3 class="card-title">IAM / RBAC</h3>
+                        <p class="card-description">
+                            Model principals, roles, policies, and resources to
+                            audit effective access, privilege-escalation paths,
+                            blast radius, and SoD conflicts.
+                        </p>
+                        <div class="card-tags">
+                            <span class="card-tag">Choreo.IAM</span>
+                            <span class="card-tag">Security</span>
+                        </div>
+                    </a>
+
+                    <a
+                        href="https://hexdocs.pm/choreo/Choreo.K8s.html"
+                        target="_blank"
+                        class="card-type"
+                    >
+                        <div class="card-category">
+                            Architecture &amp; Design
+                        </div>
+                        <h3 class="card-title">Kubernetes</h3>
+                        <p class="card-description">
+                            Model namespaces, ingresses, services, workloads,
+                            secrets, and policies to catch dangling routes,
+                            single-replica SPOFs, and exposed secrets.
+                        </p>
+                        <div class="card-tags">
+                            <span class="card-tag">Choreo.K8s</span>
+                            <span class="card-tag">Cloud Native</span>
                         </div>
                     </a>
 
@@ -3759,6 +3915,43 @@ class mfa mediumRisk`,
   style admin fill:#7c3aed,color:#fff
   style payment_gw fill:#374151,color:#fff
   style email_svc fill:#374151,color:#fff`,
+
+                iam: `graph LR
+  ci_bot(["GitHub Actions"])
+  subgraph prod ["Production AWS"]
+    ci_role{{"CI Deployer"}}
+    prod_admin{{"Prod Admin<br/>[privileged]"}}
+    secrets[("Prod Secrets<br/>[restricted]")]
+  end
+
+  ci_bot -->|assumes| ci_role
+  ci_role -.->|"iam:PassRole"| prod_admin
+  prod_admin -->|"secretsmanager:GetSecretValue"| secrets
+
+  style ci_bot fill:#0d9488,color:#fff
+  style ci_role fill:#ffeb3b,stroke:#f57c00,stroke-width:3px,color:#1e293b
+  style prod_admin fill:#ffeb3b,stroke:#dc2626,stroke-width:3px,color:#1e293b
+  style secrets fill:#16a34a,color:#fff`,
+
+                k8s: `graph LR
+  subgraph prod ["ns: prod"]
+    ing[\\"api.example.com"/]
+    svc{{"api-svc<br/>[:4000]"}}
+    api[["api<br/>[x3]"]]
+    pg[["postgres<br/>[x1]"]]
+    creds{"db-creds"}
+  end
+
+  ing -->|"/api"| svc
+  svc -->|selects| api
+  api -.->|"/etc/secrets"| creds
+  api -->|":5432"| pg
+
+  style ing fill:#0284c7,color:#fff
+  style svc fill:#0d9488,color:#fff
+  style api fill:#326ce5,color:#fff
+  style pg fill:#ffeb3b,stroke:#f57c00,stroke-width:3px,color:#1e293b
+  style creds fill:#dc2626,color:#fff`,
 
                 infra: `graph TD
   internet(("Internet"))
@@ -4260,6 +4453,40 @@ fsm =
     awaiting_payment ~> completed |> on("payment_received")
     awaiting_payment ~> cancelled |> on("payment_timeout")
     processing ~> cancelled |> on("cancel", guard: "can_cancel?")
+  end`,
+
+                iam: `require Choreo.Lab.DSL.IAM, as: IAMDSL
+
+iam =
+  IAMDSL.iam do
+    account "Production AWS" do
+      ci_role = role("CI Deployer")
+      prod_admin = role("Prod Admin", privileged: true)
+      secrets = resource("Prod Secrets", sensitivity: :restricted)
+    end
+
+    ci_bot = service_account("GitHub Actions")
+    ci_bot ~> ci_role |> assumes()
+    ci_role ~> prod_admin |> can_manage("iam:PassRole")
+    prod_admin ~> secrets |> allows("secretsmanager:GetSecretValue")
+  end`,
+
+                k8s: `require Choreo.Lab.DSL.K8s, as: K8sDSL
+
+k8s =
+  K8sDSL.k8s do
+    namespace "prod" do
+      ing = ingress("api.example.com", tls: true)
+      svc = service("api-svc", port: 4000)
+      api = deployment("api", replicas: 3)
+      pg = stateful_set("postgres", replicas: 1)
+      creds = secret("db-creds")
+    end
+
+    ing ~> svc |> routes("/api")
+    svc ~> api |> selects()
+    api ~> creds |> mounts("/etc/secrets")
+    api ~> pg |> calls(":5432")
   end`,
 
                 infra: `alias Choreo.Lab.DSL.Infrastructure, as: InfraDSL

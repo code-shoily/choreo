@@ -112,7 +112,15 @@ defmodule Choreo.MixProject do
           Choreo.Render.Mermaid
         ],
         "Cloud Infrastructure": [
-          Choreo.Infrastructure
+          Choreo.Infrastructure,
+          Choreo.K8s,
+          Choreo.K8s.Render.DOT,
+          Choreo.K8s.Render.Mermaid
+        ],
+        "Identity & Access (IAM)": [
+          Choreo.IAM,
+          Choreo.IAM.Render.DOT,
+          Choreo.IAM.Render.Mermaid
         ],
         "State Machines": [
           Choreo.FSM,
@@ -187,7 +195,9 @@ defmodule Choreo.MixProject do
           Choreo.Lab.DSL.Domain,
           Choreo.Lab.DSL.ERD,
           Choreo.Lab.DSL.FSM,
+          Choreo.Lab.DSL.IAM,
           Choreo.Lab.DSL.Infrastructure,
+          Choreo.Lab.DSL.K8s,
           Choreo.Lab.DSL.MindMap,
           Choreo.Lab.DSL.Planner,
           Choreo.Lab.DSL.Requirement,
@@ -210,6 +220,8 @@ defmodule Choreo.MixProject do
           Choreo.ERD.Analysis,
           Choreo.UML.Analysis,
           Choreo.Infrastructure.Analysis,
+          Choreo.IAM.Analysis,
+          Choreo.K8s.Analysis,
           Choreo.Domain.Analysis,
           Choreo.Sequence.Analysis,
           Choreo.Requirement.Analysis

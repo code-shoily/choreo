@@ -21,6 +21,8 @@ defmodule Choreo.MermaidCLITest do
   alias Choreo.Domain
   alias Choreo.ERD
   alias Choreo.FSM
+  alias Choreo.IAM
+  alias Choreo.K8s
   alias Choreo.Livebook
   alias Choreo.MindMap
   alias Choreo.Planner
@@ -86,6 +88,8 @@ defmodule Choreo.MermaidCLITest do
       {"dependency_flowchart", Dependency.to_mermaid(dependency_model())},
       {"domain_flowchart", Domain.to_mermaid(domain_model())},
       {"fsm_flowchart", FSM.to_mermaid(fsm_model(), syntax: :flowchart)},
+      {"iam_flowchart", iam_diagram()},
+      {"k8s_flowchart", k8s_diagram()},
       {"mind_map_flowchart", MindMap.to_mermaid(mind_map_model(), syntax: :flowchart)},
       {"planner_flowchart", Planner.to_mermaid(planner_model(), syntax: :flowchart)},
       {"threat_model_flowchart", ThreatModel.to_mermaid(threat_model())},
@@ -244,6 +248,32 @@ defmodule Choreo.MermaidCLITest do
     |> UML.add_class(:a, label: "Class A")
     |> UML.add_class(:b, label: "Class B")
     |> UML.add_relationship(:a, :b, type: :associates, label: @nasty_label)
+  end
+
+  defp iam_diagram do
+    IAM.new()
+    |> IAM.add_boundary("prod: aws/1", label: "Prod \"AWS\"")
+    |> IAM.add_service_account(:ci, label: "CI Bot")
+    |> IAM.add_role(:admin, label: "Admin", privileged: true, boundary: "prod: aws/1")
+    |> IAM.add_resource(:secrets,
+      label: "Secrets",
+      sensitivity: :restricted,
+      boundary: "prod: aws/1"
+    )
+    |> IAM.can_manage(:ci, :admin, via: @nasty_label)
+    |> IAM.allows(:admin, :secrets, label: @nasty_label)
+    |> IAM.to_mermaid(highlighted_nodes: [:admin])
+  end
+
+  defp k8s_diagram do
+    K8s.new()
+    |> K8s.add_namespace("prod/us-east", label: "Prod \"Cluster\"")
+    |> K8s.add_ingress(:ing, label: "api.example.com", namespace: "prod/us-east")
+    |> K8s.add_service(:svc, label: "api-svc", port: 4000, namespace: "prod/us-east")
+    |> K8s.add_deployment(:api, label: "api", replicas: 3, namespace: "prod/us-east")
+    |> K8s.routes(:ing, :svc, label: @nasty_label)
+    |> K8s.selects(:svc, :api, label: @nasty_label)
+    |> K8s.to_mermaid(highlighted_nodes: [:api])
   end
 
   defp workflow_model do
