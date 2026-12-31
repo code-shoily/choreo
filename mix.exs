@@ -130,7 +130,10 @@ defmodule Choreo.MixProject do
         "Dataflow & Pipelines": [
           Choreo.Dataflow,
           Choreo.Dataflow.Render.DOT,
-          Choreo.Dataflow.Render.Mermaid
+          Choreo.Dataflow.Render.Mermaid,
+          Choreo.Sankey,
+          Choreo.Sankey.Render.DOT,
+          Choreo.Sankey.Render.Mermaid
         ],
         "Dependency Graphs": [
           Choreo.Dependency,
@@ -201,6 +204,7 @@ defmodule Choreo.MixProject do
           Choreo.Lab.DSL.MindMap,
           Choreo.Lab.DSL.Planner,
           Choreo.Lab.DSL.Requirement,
+          Choreo.Lab.DSL.Sankey,
           Choreo.Lab.DSL.Sequence,
           Choreo.Lab.DSL.ThreatModel,
           Choreo.Lab.DSL.UML,
@@ -212,6 +216,7 @@ defmodule Choreo.MixProject do
           Choreo.C4.Analysis,
           Choreo.FSM.Analysis,
           Choreo.Dataflow.Analysis,
+          Choreo.Sankey.Analysis,
           Choreo.Dependency.Analysis,
           Choreo.DecisionTree.Analysis,
           Choreo.MindMap.Analysis,

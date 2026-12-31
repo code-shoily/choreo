@@ -1,0 +1,68 @@
+# Quantitative Flow Networks with Choreo.Sankey
+
+```elixir
+Mix.install([
+  # {:choreo, "~> 0.14.2"},
+  {:choreo, path: Path.expand("../..", __DIR__), force: true},
+  {:kino_vizjs, "~> 0.9.0"}
+])
+```
+
+## Setup
+
+```elixir
+alias Choreo.Sankey
+alias Choreo.Sankey.Analysis
+require Choreo.Lab.DSL.Sankey, as: SankeyDSL
+```
+
+## Cloud FinOps Cost Attribution
+
+Trace a monthly cloud bill from services through environments down to product
+teams, and verify flow conservation so no spend goes unaccounted for.
+
+```elixir
+finops =
+  SankeyDSL.sankey unit: "k$" do
+    bill = source("AWS Monthly Bill")
+    ec2 = stage("Compute (EC2/EKS)")
+    rds = stage("Databases (RDS)")
+    net = stage("Network & CDN")
+    checkout = sink("Checkout Team")
+    search = sink("Search Team")
+    platform = sink("Platform Team")
+
+    bill ~> ec2 |> flow(55)
+    bill ~> rds |> flow(30)
+    bill ~> net |> flow(15)
+
+    ec2 ~> checkout |> flow(30)
+    ec2 ~> search |> flow(25)
+    rds ~> checkout |> flow(20)
+    rds ~> platform |> flow(10)
+    net ~> search |> flow(9)
+    net ~> platform |> flow(6)
+  end
+```
+
+## Flow Analysis
+
+```elixir
+IO.inspect(Analysis.total_flow(finops), label: "Total spend (k$)")
+IO.inspect(Analysis.imbalanced_nodes(finops), label: "Unaccounted imbalances")
+IO.inspect(Analysis.sink_breakdown(finops), label: "Team attribution")
+IO.inspect(Analysis.dominant_path(finops), label: "Dominant cost path")
+```
+
+## Rendering Native `sankey-beta` & Flow-Scaled Graphviz
+
+```elixir
+mermaid = Sankey.to_mermaid(finops)
+dot = Sankey.to_dot(finops)
+
+Kino.Layout.tabs(
+  Siren: Choreo.Lab.Siren.new(mermaid),
+  Graphviz: Kino.VizJS.render(dot, height: 380),
+  Sketch: Choreo.Lab.Sketch.new(mermaid)
+)
+```

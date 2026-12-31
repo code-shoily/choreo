@@ -27,6 +27,7 @@ defmodule Choreo.MermaidCLITest do
   alias Choreo.MindMap
   alias Choreo.Planner
   alias Choreo.Requirement
+  alias Choreo.Sankey
   alias Choreo.Sequence
   alias Choreo.ThreatModel
   alias Choreo.UML
@@ -92,6 +93,7 @@ defmodule Choreo.MermaidCLITest do
       {"k8s_flowchart", k8s_diagram()},
       {"mind_map_flowchart", MindMap.to_mermaid(mind_map_model(), syntax: :flowchart)},
       {"planner_flowchart", Planner.to_mermaid(planner_model(), syntax: :flowchart)},
+      {"sankey_flowchart", Sankey.to_mermaid(sankey_model(), syntax: :flowchart)},
       {"threat_model_flowchart", ThreatModel.to_mermaid(threat_model())},
       {"uml_flowchart", UML.to_mermaid(uml_model(), syntax: :flowchart)},
       {"workflow_flowchart", Workflow.to_mermaid(workflow_model())}
@@ -112,6 +114,7 @@ defmodule Choreo.MermaidCLITest do
       {"planner_kanban_compat", Planner.to_mermaid(planner_model(), syntax: :kanban_compat)},
       {"planner_gantt", Planner.to_mermaid(planner_model(), syntax: :gantt)},
       {"requirement", requirement_diagram()},
+      {"sankey_native", Sankey.to_mermaid(sankey_model(), syntax: :sankey)},
       {"sequence", sequence_diagram()},
       {"threat_model_sequence", ThreatModel.to_sequence(threat_model())},
       {"uml_class_diagram", UML.to_mermaid(uml_model(), syntax: :class_diagram)}
@@ -274,6 +277,17 @@ defmodule Choreo.MermaidCLITest do
     |> K8s.routes(:ing, :svc, label: @nasty_label)
     |> K8s.selects(:svc, :api, label: @nasty_label)
     |> K8s.to_mermaid(highlighted_nodes: [:api])
+  end
+
+  defp sankey_model do
+    Sankey.new(unit: "k rps")
+    |> Sankey.add_source(:cdn, label: "Edge CDN, v2 #1")
+    |> Sankey.add_stage(:origin, label: "Origin \"API\" | prod")
+    |> Sankey.add_sink(:cache, label: "Cache Hit")
+    |> Sankey.add_sink(:db, label: "Primary DB")
+    |> Sankey.flow(:cdn, :cache, 38)
+    |> Sankey.flow(:cdn, :origin, 12)
+    |> Sankey.flow(:origin, :db, 12)
   end
 
   defp workflow_model do

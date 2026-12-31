@@ -1353,7 +1353,7 @@
                     <span>&middot;</span>
                     <a href="#operations">Graph Operations</a>
                     <span>&middot;</span>
-                    <a href="#types">All 17 DSLs</a>
+                    <a href="#types">All 18 DSLs</a>
                 </div>
 
                 <!-- Teaser Preview -->
@@ -1567,6 +1567,11 @@ graph TD
                                 <td><span class="artifact-chip">K8s</span></td>
                                 <td><code>ingress</code>, <code>service</code>, <code>deployment</code>, <code>secret</code> · <code>routes</code>, <code>selects</code>, <code>mounts</code></td>
                             </tr>
+                            <tr>
+                                <td>How do traffic, cloud spend, or funnel volumes split and conserve across stages?</td>
+                                <td><span class="artifact-chip">Sankey</span></td>
+                                <td><code>source</code>, <code>stage</code>, <code>sink</code> · <code>flow(amount)</code></td>
+                            </tr>
                         </tbody>
                     </table>
                 </div>
@@ -1606,7 +1611,7 @@ graph TD
                 </div>
 
                 <div class="showcase-category-filters" aria-label="Filter diagrams by category">
-                    <button type="button" class="category-filter active" onclick="filterShowcaseCategory('all', this)">All (17)</button>
+                    <button type="button" class="category-filter active" onclick="filterShowcaseCategory('all', this)">All (18)</button>
                     <button type="button" class="category-filter" onclick="filterShowcaseCategory('architecture', this)">Architecture</button>
                     <button type="button" class="category-filter" onclick="filterShowcaseCategory('processes', this)">Processes &amp; Behavior</button>
                     <button type="button" class="category-filter" onclick="filterShowcaseCategory('data', this)">Data &amp; Domain</button>
@@ -1662,6 +1667,13 @@ graph TD
                         onclick="switchTab('dataflow', this)"
                     >
                         Dataflow
+                    </button>
+                    <button
+                        class="tab-btn"
+                        data-category="processes"
+                        onclick="switchTab('sankey', this)"
+                    >
+                        Sankey
                     </button>
                     <button
                         class="tab-btn"
@@ -2406,6 +2418,42 @@ K8s.Analysis.single_replica_workloads(k8s)</code></pre>
                         <div
                             class="showcase-diagram-block"
                             id="diag-k8s"
+                        ></div>
+                    </div>
+                </div>
+
+                <!-- Sankey -->
+                <div id="showcase-sankey" class="showcase-content">
+                    <div class="showcase-panel">
+                        <div class="showcase-panel-header">
+                            <div class="dot dot-red"></div>
+                            <div class="dot dot-amber"></div>
+                            <div class="dot dot-green"></div>
+                            <span class="panel-filename">cloud_finops.exs</span>
+                        </div>
+                        <div class="showcase-code-block">
+                            <pre
+                                class="language-elixir"
+                            ><code class="language-elixir">alias Choreo.Sankey
+
+finops =
+  Sankey.new(unit: "k$")
+  |> Sankey.add_source(:bill, label: "AWS Bill")
+  |> Sankey.add_stage(:ec2, label: "Compute")
+  |> Sankey.add_stage(:rds, label: "Databases")
+  |> Sankey.add_sink(:checkout, label: "Checkout Team")
+  |> Sankey.add_sink(:search, label: "Search Team")
+  |> Sankey.flow(:bill, :ec2, 60)
+  |> Sankey.flow(:bill, :rds, 40)
+  |> Sankey.flow(:ec2, :checkout, 35)
+  |> Sankey.flow(:ec2, :search, 25)
+  |> Sankey.flow(:rds, :checkout, 40)
+
+Sankey.Analysis.sink_breakdown(finops)</code></pre>
+                        </div>
+                        <div
+                            class="showcase-diagram-block"
+                            id="diag-sankey"
                         ></div>
                     </div>
                 </div>
@@ -3204,6 +3252,17 @@ MindMap.to_mermaid(overview)</code></pre>
                             </tr>
                             <tr>
                                 <td>
+                                    <span class="artifact-chip">Sankey</span>
+                                </td>
+                                <td>Quantitative Flow Networks</td>
+                                <td>
+                                    Is flow conserved at every stage? Which
+                                    sinks receive the largest share? What is the
+                                    dominant cost, traffic, or funnel path?
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
                                     <span class="artifact-chip"
                                         >Decision Tree</span
                                     >
@@ -3558,6 +3617,24 @@ MindMap.to_mermaid(overview)</code></pre>
                         <div class="card-tags">
                             <span class="card-tag">Choreo.K8s</span>
                             <span class="card-tag">Cloud Native</span>
+                        </div>
+                    </a>
+
+                    <a
+                        href="https://hexdocs.pm/choreo/Choreo.Sankey.html"
+                        target="_blank"
+                        class="card-type"
+                    >
+                        <div class="card-category">Behavior &amp; Flows</div>
+                        <h3 class="card-title">Sankey</h3>
+                        <p class="card-description">
+                            Model quantitative flow networks (cloud FinOps,
+                            funnels, traffic splits) with conservation checks,
+                            sink shares, and native Mermaid sankey-beta.
+                        </p>
+                        <div class="card-tags">
+                            <span class="card-tag">Choreo.Sankey</span>
+                            <span class="card-tag">Flow</span>
                         </div>
                     </a>
 
@@ -3952,6 +4029,14 @@ class mfa mediumRisk`,
   style api fill:#326ce5,color:#fff
   style pg fill:#ffeb3b,stroke:#f57c00,stroke-width:3px,color:#1e293b
   style creds fill:#dc2626,color:#fff`,
+
+                sankey: `sankey-beta
+
+AWS Bill,Compute,60
+AWS Bill,Databases,40
+Compute,Checkout Team,35
+Compute,Search Team,25
+Databases,Checkout Team,40`,
 
                 infra: `graph TD
   internet(("Internet"))
@@ -4487,6 +4572,23 @@ k8s =
     svc ~> api |> selects()
     api ~> creds |> mounts("/etc/secrets")
     api ~> pg |> calls(":5432")
+  end`,
+
+                sankey: `require Choreo.Lab.DSL.Sankey, as: SankeyDSL
+
+finops =
+  SankeyDSL.sankey unit: "k$" do
+    bill = source("AWS Bill")
+    ec2 = stage("Compute")
+    rds = stage("Databases")
+    checkout = sink("Checkout Team")
+    search = sink("Search Team")
+
+    bill ~> ec2 |> flow(60)
+    bill ~> rds |> flow(40)
+    ec2 ~> checkout |> flow(35)
+    ec2 ~> search |> flow(25)
+    rds ~> checkout |> flow(40)
   end`,
 
                 infra: `alias Choreo.Lab.DSL.Infrastructure, as: InfraDSL
